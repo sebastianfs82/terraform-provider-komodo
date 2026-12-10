@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -716,12 +715,15 @@ func TestUnitSwarmSecretResource_schemaRequiresReplace(t *testing.T) {
 		}
 	}
 
-	if a := schemaResp.Schema.Attributes["data"].(schema.StringAttribute); len(a.PlanModifiers) != 0 || !a.Sensitive {
+	a, ok := schemaResp.Schema.Attributes["data"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("data must be a string attribute, got %T", schemaResp.Schema.Attributes["data"])
+	}
+	if len(a.PlanModifiers) != 0 || !a.Sensitive {
 		t.Errorf("data must be sensitive and updatable in place")
 	}
 }
 
 func swarmSecretRequiresReplaceDescription() string {
-	var m planmodifier.String = stringplanmodifier.RequiresReplace()
-	return m.Description(context.Background())
+	return stringplanmodifier.RequiresReplace().Description(context.Background())
 }
