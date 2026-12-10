@@ -1,3 +1,26 @@
+## 0.13.0 (December 10, 2026)
+
+FEATURES:
+
+* **`komodo_swarm_secret` resource:** New resource for managing Docker Swarm secrets on a Komodo swarm. Changing `data` rotates the secret in place; changing `name`, `driver`, `template_driver` or `labels` recreates it. Existing secrets can be imported with `swarm:name`. Contributed by @jarneson33 ([#17](https://github.com/sebastianfs82/terraform-provider-komodo/pull/17), [#26](https://github.com/sebastianfs82/terraform-provider-komodo/pull/26)).
+
+ENHANCEMENTS:
+
+* **`komodo_stack` resource / data sources:** Added `additional_env_files`, a list of env files relative to the run directory that Komodo passes to `docker compose` via `--env-file`. Komodo reads the files at deploy time, so changes to them are picked up on redeploy without a Terraform apply ([#22](https://github.com/sebastianfs82/terraform-provider-komodo/issues/22)).
+* **Provider:** `terraform plan` now works when the provider's endpoint or credentials depend on resources that are not created yet, such as the VM that will run Komodo Core. Validation and the version check run once the values are known during apply. Data sources need `depends_on` on the resource that creates Komodo; see the provider documentation ([#12](https://github.com/sebastianfs82/terraform-provider-komodo/issues/12)).
+
+BUG FIXES:
+
+* **`komodo_stack` resource:** Removing the `wrapper`, `auto_update` or `source` block no longer fails with "Provider produced inconsistent result after apply". Their list fields are now cleared on the server instead of being left unchanged ([#18](https://github.com/sebastianfs82/terraform-provider-komodo/issues/18)).
+* **`komodo_procedure` resource:** Execution parameters that are JSON arrays or objects, such as `services = jsonencode(["web"])` for `PullStack` or `DeployStack`, are now sent as native JSON instead of a string, which Komodo rejected with a 422 error. Parameter values read back from Komodo are rendered as compact JSON, matching `jsonencode()`, and large numbers no longer read back as `1e+06` ([#20](https://github.com/sebastianfs82/terraform-provider-komodo/issues/20)).
+
+INTERNAL:
+
+* **Dependencies:** Bumped `terraform-plugin-log` to v0.11.0, `copywrite` to v0.25.3, and the GitHub Actions used in CI.
+* **CI:** The issue comment triage workflow no longer fails on every comment.
+
+---
+
 ## 0.12.0 (May 8, 2026)
 
 ENHANCEMENTS:
