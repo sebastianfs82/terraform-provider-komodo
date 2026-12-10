@@ -1155,3 +1155,87 @@ func TestUnitProcedureResource_partialProcedureConfigFromModel_coercions(t *test
 		}
 	})
 }
+
+// Issue #20: list parameters such as PullStack.services must reach the API
+// as a JSON array, and read back as the same jsonencode()-style string.
+func TestUnitProcedureResource_paramConversion(t *testing.T) {
+	toAPI := []struct {
+		in   string
+		want string // JSON encoding of the converted value
+	}{
+		{"6a37fa4f8529df4eb3f0dba8", `"6a37fa4f8529df4eb3f0dba8"`},
+		{"my-stack", `"my-stack"`},
+		{"42", `42`},
+		{"true", `true`},
+		{`["target-service"]`, `["target-service"]`},
+		{`["a","b"]`, `["a","b"]`},
+		{`{"KEY":"value"}`, `{"KEY":"value"}`},
+		{"[not json", `"[not json"`},
+		{"null", `"null"`},
+		{"", `""`},
+	}
+	for _, tc := range toAPI {
+		b, err := json.Marshal(procedureParamToAPI(tc.in))
+		if err != nil {
+			t.Fatalf("marshal %q: %v", tc.in, err)
+		}
+		if string(b) != tc.want {
+			t.Errorf("procedureParamToAPI(%q) encodes as %s, want %s", tc.in, b, tc.want)
+		}
+	}
+
+	fromAPI := []struct {
+		in   interface{}
+		want string
+	}{
+		{"my-stack", "my-stack"},
+		{float64(30), "30"},
+		{float64(1000000), "1000000"},
+		{true, "true"},
+		{[]interface{}{"target-service"}, `["target-service"]`},
+		{map[string]interface{}{"b": "2", "a": "1"}, `{"a":"1","b":"2"}`},
+	}
+	for _, tc := range fromAPI {
+		if got := procedureParamFromAPI(tc.in); got != tc.want {
+			t.Errorf("procedureParamFromAPI(%#v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestUnitProcedureResource_servicesRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	params, _ := types.MapValueFrom(ctx, types.StringType, map[string]string{
+		"stack":    "6a37fa4f8529df4eb3f0dba8",
+		"services": `["target-service"]`,
+	})
+	data := ProcedureResourceModel{
+		Stages: []ProcedureStageModel{{
+			Name: types.StringValue("Pull target-service"),
+			Executions: []ProcedureExecutionModel{{
+				Enabled:    types.BoolValue(true),
+				Type:       types.StringValue("PullStack"),
+				Parameters: params,
+			}},
+		}},
+	}
+	cfg, diags := partialProcedureConfigFromModel(&data)
+	if diags.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	var sent map[string]interface{}
+	if err := json.Unmarshal(cfg.Stages[0].Executions[0].Execution.Params, &sent); err != nil {
+		t.Fatalf("unmarshal params: %v", err)
+	}
+	if svcs, ok := sent["services"].([]interface{}); !ok || len(svcs) != 1 || svcs[0] != "target-service" {
+		t.Fatalf("services sent as %#v, want [\"target-service\"]", sent["services"])
+	}
+
+	// Simulate Read with the stored config echoed back by the API.
+	proc := &client.Procedure{}
+	proc.Config.Stages = cfg.Stages
+	procedureToModel(proc, &data)
+	got := data.Stages[0].Executions[0].Parameters.Elements()["services"].(types.String).ValueString()
+	if got != `["target-service"]` {
+		t.Fatalf("services read back as %q, want %q", got, `["target-service"]`)
+	}
+}

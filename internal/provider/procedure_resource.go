@@ -179,7 +179,7 @@ func (r *ProcedureResource) Schema(ctx context.Context, req resource.SchemaReque
 									"parameters": schema.MapAttribute{
 										Optional:            true,
 										ElementType:         types.StringType,
-										MarkdownDescription: "Parameters specific to the execution type as key-value string pairs.",
+										MarkdownDescription: "Parameters specific to the execution type as key-value string pairs. Values that are valid JSON numbers, booleans, arrays or objects are sent as native JSON, so use `jsonencode()` for list parameters such as `services = jsonencode([\"web\"])`.",
 									},
 									"enabled": schema.BoolAttribute{
 										Optional:            true,
@@ -375,20 +375,7 @@ func partialProcedureConfigFromModel(data *ProcedureResourceModel) (client.Parti
 					m := make(map[string]interface{}, len(e.Parameters.Elements()))
 					for k, v := range e.Parameters.Elements() {
 						if sv, ok := v.(types.String); ok {
-							raw := sv.ValueString()
-							// Attempt to decode as a native JSON number or boolean so the
-							// API receives the correct type (e.g. stop_time expects i32,
-							// not a string). Plain strings (IDs, names) are not valid JSON
-							// tokens and will remain as strings.
-							var native interface{}
-							if json.Unmarshal([]byte(raw), &native) == nil {
-								switch native.(type) {
-								case float64, bool:
-									m[k] = native
-									continue
-								}
-							}
-							m[k] = raw
+							m[k] = procedureParamToAPI(sv.ValueString())
 						}
 					}
 					b, err := json.Marshal(m)
@@ -502,7 +489,7 @@ func procedureToModel(proc *client.Procedure, data *ProcedureResourceModel) {
 						for k := range existing.Elements() {
 							if apiParams != nil {
 								if v, ok := apiParams[k]; ok {
-									elems[k] = types.StringValue(fmt.Sprintf("%v", v))
+									elems[k] = types.StringValue(procedureParamFromAPI(v))
 								} else {
 									// key removed on server — keep current value so user is aware
 									elems[k] = existing.Elements()[k]
@@ -519,7 +506,7 @@ func procedureToModel(proc *client.Procedure, data *ProcedureResourceModel) {
 					if err := json.Unmarshal(e.Execution.Params, &apiParams); err == nil && len(apiParams) > 0 {
 						elems := make(map[string]attr.Value, len(apiParams))
 						for k, v := range apiParams {
-							elems[k] = types.StringValue(fmt.Sprintf("%v", v))
+							elems[k] = types.StringValue(procedureParamFromAPI(v))
 						}
 						parameters, _ = types.MapValue(types.StringType, elems)
 					} else {
@@ -566,4 +553,35 @@ func procedureToModel(proc *client.Procedure, data *ProcedureResourceModel) {
 	} else {
 		data.Webhook = nil
 	}
+}
+
+// procedureParamToAPI converts a parameter string from the configuration into
+// the value sent to the API. Numbers, booleans, arrays and objects written as
+// JSON (e.g. "30", "true", jsonencode(["web"])) are sent as native JSON values,
+// because Komodo expects typed fields such as stop_time (i32) or services
+// (list). Anything else, such as IDs and names, stays a string.
+func procedureParamToAPI(raw string) interface{} {
+	var native interface{}
+	if json.Unmarshal([]byte(raw), &native) == nil {
+		switch native.(type) {
+		case float64, bool, []interface{}, map[string]interface{}:
+			return native
+		}
+	}
+	return raw
+}
+
+// procedureParamFromAPI converts a parameter value returned by the API back
+// into the string stored in state. Strings are kept as they are; every other
+// value is rendered as compact JSON, which matches what jsonencode() produces
+// in the configuration.
+func procedureParamFromAPI(v interface{}) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	return string(b)
 }
