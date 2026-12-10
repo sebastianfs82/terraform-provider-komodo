@@ -1,5 +1,5 @@
-# DO NOT EDIT - This GitHub Workflow is managed by automation
-# https://github.com/hashicorp/terraform-devex-repos
+# Originally from the HashiCorp provider scaffolding template
+# (https://github.com/hashicorp/terraform-devex-repos); maintained here.
 name: Issue Comment Triage
 
 on:
@@ -8,7 +8,12 @@ on:
 
 jobs:
   issue_comment_triage:
+    # Only run when the label is actually set; otherwise removing it fails.
+    if: contains(github.event.issue.labels.*.name, 'waiting-response')
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
     env:
       # issue_comment events are triggered by comments on issues and pull requests. Checking the
       # value of github.event.issue.pull_request tells us whether the issue is an issue or is
