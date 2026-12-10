@@ -2171,3 +2171,46 @@ resource "komodo_stack" "test" {
 }
 `, name)
 }
+
+// Removing a nested block must clear its lists on the server. Komodo treats
+// null as "leave unchanged", so an empty list has to be sent instead;
+// otherwise Read brings the removed block back (issue #18).
+func TestUnitStackResource_stackConfigFromModel_removedBlocksClearLists(t *testing.T) {
+	ctx := context.Background()
+	c := newStackAPIClientMock(t, nil)
+	cfg := stackConfigFromModel(ctx, c, &StackResourceModel{})
+
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var payload map[string]interface{}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	for _, field := range []string{"compose_cmd_wrapper_include", "auto_update_skip_services", "file_paths"} {
+		list, ok := payload[field].([]interface{})
+		if !ok {
+			t.Errorf("%s = %v, want empty list (not null)", field, payload[field])
+			continue
+		}
+		if len(list) != 0 {
+			t.Errorf("%s = %v, want empty list", field, list)
+		}
+	}
+	if payload["compose_cmd_wrapper"] != "" {
+		t.Errorf("compose_cmd_wrapper = %v, want empty string", payload["compose_cmd_wrapper"])
+	}
+}
+
+func TestUnitStackResource_stackConfigFromModel_wrapperIncludeKept(t *testing.T) {
+	ctx := context.Background()
+	c := newStackAPIClientMock(t, nil)
+	inc, _ := types.ListValueFrom(ctx, types.StringType, []string{"up"})
+	cfg := stackConfigFromModel(ctx, c, &StackResourceModel{
+		Wrapper: &StackCmdWrapperModel{Command: types.StringNull(), Include: inc},
+	})
+	if len(cfg.ComposeCmdWrapperInclude) != 1 || cfg.ComposeCmdWrapperInclude[0] != "up" {
+		t.Fatalf("ComposeCmdWrapperInclude = %v, want [up]", cfg.ComposeCmdWrapperInclude)
+	}
+}

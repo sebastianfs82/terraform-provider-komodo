@@ -764,6 +764,10 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 				data.AutoUpdate.SkipServices.ElementsAs(ctx, &vals, false)
 				return vals
 			}
+			if data.AutoUpdate == nil {
+				// Block removed: send an empty list, as null leaves the old value in place.
+				return []string{}
+			}
 			return nil
 		}(),
 		PollForUpdates: data.PollUpdatesEnabled.ValueBool(),
@@ -859,6 +863,9 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 			data.Source.FilePaths.ElementsAs(ctx, &vals, false)
 			cfg.FilePaths = vals
 		}
+	} else {
+		// Block removed: send an empty list, as null leaves the old value in place.
+		cfg.FilePaths = []string{}
 	}
 
 	if data.PreDeploy != nil {
@@ -897,6 +904,10 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 			data.Wrapper.Include.ElementsAs(ctx, &vals, false)
 			cfg.ComposeCmdWrapperInclude = vals
 		}
+	} else {
+		// Block removed: send an empty list, as null leaves the old value in place
+		// and Read would then bring the wrapper block back (issue #18).
+		cfg.ComposeCmdWrapperInclude = []string{}
 	}
 	if !data.IgnoreServices.IsNull() && !data.IgnoreServices.IsUnknown() {
 		var vals []string
