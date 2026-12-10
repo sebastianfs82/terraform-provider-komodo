@@ -126,7 +126,7 @@ Required:
 Optional:
 
 - `enabled` (Boolean) Whether this execution is enabled.
-- `parameters` (Map of String) Parameters specific to the execution type as key-value string pairs.
+- `parameters` (Map of String) Parameters specific to the execution type as key-value string pairs. Values that are valid JSON numbers, booleans, arrays or objects are sent as native JSON, so use `jsonencode()` for list parameters such as `services = jsonencode(["web"])`.
 
 
 

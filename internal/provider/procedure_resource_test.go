@@ -1234,8 +1234,8 @@ func TestUnitProcedureResource_servicesRoundTrip(t *testing.T) {
 	proc := &client.Procedure{}
 	proc.Config.Stages = cfg.Stages
 	procedureToModel(proc, &data)
-	got := data.Stages[0].Executions[0].Parameters.Elements()["services"].(types.String).ValueString()
-	if got != `["target-service"]` {
-		t.Fatalf("services read back as %q, want %q", got, `["target-service"]`)
+	got, ok := data.Stages[0].Executions[0].Parameters.Elements()["services"].(types.String)
+	if !ok || got.ValueString() != `["target-service"]` {
+		t.Fatalf("services read back as %v, want %q", got, `["target-service"]`)
 	}
 }
