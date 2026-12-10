@@ -32,7 +32,13 @@ type ListSwarmSecretsRequest struct {
 }
 
 // SwarmSecretListItem represents one item from ListSwarmSecrets response.
+// Docker does not report secret labels here, so they cannot be refreshed.
 type SwarmSecretListItem struct {
-	ID   *string `json:"id,omitempty"`
-	Name *string `json:"name,omitempty"`
+	ID         *string `json:"id,omitempty"`
+	Name       *string `json:"name,omitempty"`
+	Driver     *string `json:"driver,omitempty"`
+	Templating *string `json:"templating,omitempty"`
+	InUse      bool    `json:"in_use"`
+	CreatedAt  *string `json:"created_at,omitempty"`
+	UpdatedAt  *string `json:"updated_at,omitempty"`
 }

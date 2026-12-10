@@ -35,14 +35,14 @@ resource "komodo_swarm_secret" "with_options" {
 
 ### Required
 
-- `data` (String, Sensitive) The secret value. Changing this rotates the secret.
+- `data` (String, Sensitive) The secret value. Changing this rotates the secret. Docker never returns secret data, so after `terraform import` the next apply rotates the secret to the configured value.
 - `name` (String) The name of the secret.
 - `swarm` (String) The swarm name or ID.
 
 ### Optional
 
 - `driver` (String) Optional custom secret driver.
-- `labels` (List of String) Docker labels to set on the secret.
+- `labels` (List of String) Docker labels to set on the secret. Changing this recreates the secret. Labels cannot be read back from Komodo, so changes made outside Terraform are not detected.
 - `template_driver` (String) Optional custom template driver.
 
 ### Read-Only

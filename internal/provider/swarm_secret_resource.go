@@ -76,7 +76,7 @@ func (r *SwarmSecretResource) Schema(ctx context.Context, req resource.SchemaReq
 			"data": schema.StringAttribute{
 				Required:            true,
 				Sensitive:           true,
-				MarkdownDescription: "The secret value. Changing this rotates the secret.",
+				MarkdownDescription: "The secret value. Changing this rotates the secret. Docker never returns secret data, so after `terraform import` the next apply rotates the secret to the configured value.",
 			},
 			"driver": schema.StringAttribute{
 				Optional:            true,
@@ -92,9 +92,10 @@ func (r *SwarmSecretResource) Schema(ctx context.Context, req resource.SchemaReq
 				Computed:            true,
 				ElementType:         types.StringType,
 				Default:             listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
-				MarkdownDescription: "Docker labels to set on the secret.",
+				MarkdownDescription: "Docker labels to set on the secret. Changing this recreates the secret. Labels cannot be read back from Komodo, so changes made outside Terraform are not detected.",
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
+					listplanmodifier.RequiresReplace(),
 				},
 			},
 			"template_driver": schema.StringAttribute{
@@ -179,17 +180,25 @@ func (r *SwarmSecretResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	found := false
-	for _, it := range items {
-		if it.Name != nil && *it.Name == data.Name.ValueString() {
-			found = true
+	var found *client.SwarmSecretListItem
+	for i := range items {
+		if items[i].Name != nil && *items[i].Name == data.Name.ValueString() {
+			found = &items[i]
 			break
 		}
 	}
 
-	if !found {
+	if found == nil {
 		resp.State.RemoveResource(ctx)
 		return
+	}
+
+	data.Driver = types.StringValue(swarmSecretStringOrEmpty(found.Driver))
+	data.TemplateDriver = types.StringValue(swarmSecretStringOrEmpty(found.Templating))
+	// Labels are not returned by the API: keep the configured value, and use
+	// the schema default (empty list) when nothing is known, e.g. after import.
+	if data.Labels.IsNull() || data.Labels.IsUnknown() {
+		data.Labels = types.ListValueMust(types.StringType, []attr.Value{})
 	}
 
 	data.ID = types.StringValue(data.Swarm.ValueString() + ":" + data.Name.ValueString())
@@ -254,4 +263,11 @@ func (r *SwarmSecretResource) ImportState(ctx context.Context, req resource.Impo
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("swarm"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), parts[1])...)
+}
+
+func swarmSecretStringOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
