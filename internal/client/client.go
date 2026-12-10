@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -201,8 +202,16 @@ type Client struct {
 
 // Endpoint returns the base URL of the Komodo API endpoint.
 func (c *Client) Endpoint() string {
+	if c == nil {
+		return ""
+	}
 	return c.endpoint
 }
+
+// ErrNotConfigured is returned when the client is used before the provider
+// has been configured, e.g. while its endpoint is still unknown during plan.
+var ErrNotConfigured = errors.New("the Komodo provider is not configured yet: its endpoint or credentials depend on values " +
+	"that are only known after apply, so Komodo cannot be contacted during this plan")
 
 // NewClient creates a new Komodo API client using username/password authentication.
 func NewClient(endpoint, username, password string) *Client {
@@ -347,6 +356,9 @@ func (c *Client) getToken(ctx context.Context) (string, error) {
 
 // doRequest makes an authenticated HTTP request to the Komodo API.
 func (c *Client) doRequest(ctx context.Context, path string, body interface{}) (*http.Response, error) {
+	if c == nil {
+		return nil, ErrNotConfigured
+	}
 	var reqBody io.Reader
 	if body != nil {
 		jsonData, err := json.Marshal(body)

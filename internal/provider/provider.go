@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/sebastianfs82/terraform-provider-komodo/internal/client"
 )
@@ -83,6 +84,16 @@ func (p *KomodoProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// During plan, settings can depend on resources that don't exist yet, such
+	// as the VM that will run Komodo. Skip validation and the version check
+	// until they are known, so resources can still be planned (issue #12). The
+	// provider is configured again with known values during apply.
+	if data.Endpoint.IsUnknown() || data.Username.IsUnknown() || data.Password.IsUnknown() ||
+		data.APIKey.IsUnknown() || data.APISecret.IsUnknown() {
+		tflog.Info(ctx, "Komodo provider configuration contains unknown values; deferring client setup until apply")
 		return
 	}
 

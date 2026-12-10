@@ -55,6 +55,36 @@ provider "komodo" {
 | `KOMODO_USERNAME`    | Komodo username  |
 | `KOMODO_PASSWORD`    | Komodo password  |
 
+## Creating Komodo in the same configuration
+
+The provider settings can depend on resources created in the same run, for
+example the VM that will run Komodo Core. While those values are unknown, the
+provider skips its checks, so `terraform plan` can still plan Komodo resources.
+They are created once the values are known during `terraform apply`.
+
+Data sources are read during plan, before Komodo exists. Add `depends_on` on
+the resource that creates Komodo so they are read during apply instead:
+
+```terraform
+resource "vm" "komodo" {
+  # Creates a VM running Komodo Core
+}
+
+provider "komodo" {
+  endpoint = "http://${vm.komodo.ip_address}:9120"
+  username = "admin"
+  password = var.komodo_password
+}
+
+resource "komodo_onboarding_key" "server" {
+  name = "server"
+}
+
+data "komodo_version" "this" {
+  depends_on = [vm.komodo]
+}
+```
+
 ## Quick Start
 
 **1. Add the provider to your configuration:**
