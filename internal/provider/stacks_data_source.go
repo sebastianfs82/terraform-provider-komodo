@@ -256,6 +256,11 @@ func (d *StacksDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 							ElementType:         types.StringType,
 							MarkdownDescription: "Services ignored when checking stack health status.",
 						},
+						"additional_env_files": schema.ListAttribute{
+							Computed:            true,
+							ElementType:         types.StringType,
+							MarkdownDescription: "Additional env files passed to `docker compose` via `--env-file`.",
+						},
 						"links": schema.ListAttribute{
 							Computed:            true,
 							ElementType:         types.StringType,
@@ -345,6 +350,7 @@ func (d *StacksDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		buildExtraArgs, _ := types.ListValueFrom(ctx, types.StringType, stack.Config.BuildExtraArgs)
 		wrapperInclude, _ := types.ListValueFrom(ctx, types.StringType, stack.Config.ComposeCmdWrapperInclude)
 		ignoreServices, _ := types.ListValueFrom(ctx, types.StringType, stack.Config.IgnoreServices)
+		additionalEnvFiles, _ := types.ListValueFrom(ctx, types.StringType, client.AdditionalEnvFilePaths(stack.Config.AdditionalEnvFiles))
 		links, linksDiags := types.ListValueFrom(ctx, types.StringType, stack.Config.Links)
 		resp.Diagnostics.Append(linksDiags...)
 		if resp.Diagnostics.HasError() {
@@ -386,6 +392,7 @@ func (d *StacksDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 			ExtraArguments:           extraArgs,
 			ComposeCmdWrapperInclude: wrapperInclude,
 			IgnoreServices:           ignoreServices,
+			AdditionalEnvFiles:       additionalEnvFiles,
 			Links:                    links,
 			Source: &StackSourceModel{
 				RepoID:        strOrNull(stack.Config.LinkedRepo),

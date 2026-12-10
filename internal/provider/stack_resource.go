@@ -109,9 +109,10 @@ type StackResourceModel struct {
 	Registry *RegistryConfigModel `tfsdk:"registry"`
 
 	// Extra args
-	ExtraArguments types.List `tfsdk:"extra_arguments"`
-	IgnoreServices types.List `tfsdk:"ignore_services"`
-	Links          types.List `tfsdk:"links"`
+	ExtraArguments     types.List `tfsdk:"extra_arguments"`
+	IgnoreServices     types.List `tfsdk:"ignore_services"`
+	AdditionalEnvFiles types.List `tfsdk:"additional_env_files"`
+	Links              types.List `tfsdk:"links"`
 
 	// Wrapper block
 	Wrapper *StackCmdWrapperModel `tfsdk:"wrapper"`
@@ -213,6 +214,15 @@ func (r *StackResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Computed:            true,
 				ElementType:         types.StringType,
 				MarkdownDescription: "Services to ignore when checking stack health status (e.g. init containers).",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"additional_env_files": schema.ListAttribute{
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				MarkdownDescription: "Additional env files, relative to the run directory, passed to `docker compose` via `--env-file` (e.g. a repo-committed `compose.env`). Komodo reads them at deploy time, so changes to the files are picked up on redeploy without a Terraform apply. Komodo's own managed env file from `environment` is applied last and takes priority. Set to `[]` to remove all files.",
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
 				},
@@ -914,6 +924,15 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 		data.IgnoreServices.ElementsAs(ctx, &vals, false)
 		cfg.IgnoreServices = vals
 	}
+	if !data.AdditionalEnvFiles.IsNull() && !data.AdditionalEnvFiles.IsUnknown() {
+		var paths []string
+		data.AdditionalEnvFiles.ElementsAs(ctx, &paths, false)
+		files := make([]client.AdditionalEnvFile, 0, len(paths))
+		for _, p := range paths {
+			files = append(files, client.AdditionalEnvFile{Path: p, Track: true})
+		}
+		cfg.AdditionalEnvFiles = files
+	}
 	if !data.Links.IsNull() && !data.Links.IsUnknown() {
 		var vals []string
 		data.Links.ElementsAs(ctx, &vals, false)
@@ -1114,6 +1133,9 @@ func stackToModel(ctx context.Context, c *client.Client, stack *client.Stack, da
 	}
 	ignoreServices, _ := types.ListValueFrom(ctx, types.StringType, ignoreServicesSlice)
 	data.IgnoreServices = ignoreServices
+
+	additionalEnvFiles, _ := types.ListValueFrom(ctx, types.StringType, client.AdditionalEnvFilePaths(stack.Config.AdditionalEnvFiles))
+	data.AdditionalEnvFiles = additionalEnvFiles
 
 	// Wrapper block
 	if stack.Config.ComposeCmdWrapper != "" || len(stack.Config.ComposeCmdWrapperInclude) > 0 {

@@ -67,6 +67,7 @@ resource "komodo_stack" "from_git" {
 
 ### Optional
 
+- `additional_env_files` (List of String) Additional env files, relative to the run directory, passed to `docker compose` via `--env-file` (e.g. a repo-committed `compose.env`). Komodo reads them at deploy time, so changes to the files are picked up on redeploy without a Terraform apply. Komodo's own managed env file from `environment` is applied last and takes priority. Set to `[]` to remove all files.
 - `alerts_enabled` (Boolean) Whether to send stack-state-change alerts for this stack.
 - `auto_pull_enabled` (Boolean) Whether to run `compose pull` before redeploying to ensure the latest images are used.
 - `auto_update` (Block, Optional) Auto-update configuration. (see [below for nested schema](#nestedblock--auto_update))

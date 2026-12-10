@@ -2214,3 +2214,130 @@ func TestUnitStackResource_stackConfigFromModel_wrapperIncludeKept(t *testing.T)
 		t.Fatalf("ComposeCmdWrapperInclude = %v, want [up]", cfg.ComposeCmdWrapperInclude)
 	}
 }
+
+// Issue #22: additional_env_files maps paths to {path, track: true} on write
+// and back to paths on read.
+func TestUnitStackResource_additionalEnvFiles(t *testing.T) {
+	ctx := context.Background()
+	c := newStackAPIClientMock(t, nil)
+
+	t.Run("write", func(t *testing.T) {
+		files, _ := types.ListValueFrom(ctx, types.StringType, []string{"compose.env", "secrets/extra.env"})
+		cfg := stackConfigFromModel(ctx, c, &StackResourceModel{AdditionalEnvFiles: files})
+		want := []client.AdditionalEnvFile{
+			{Path: "compose.env", Track: true},
+			{Path: "secrets/extra.env", Track: true},
+		}
+		if len(cfg.AdditionalEnvFiles) != len(want) {
+			t.Fatalf("got %+v, want %+v", cfg.AdditionalEnvFiles, want)
+		}
+		for i := range want {
+			if cfg.AdditionalEnvFiles[i] != want[i] {
+				t.Fatalf("got %+v, want %+v", cfg.AdditionalEnvFiles, want)
+			}
+		}
+	})
+
+	t.Run("write_empty_clears", func(t *testing.T) {
+		files, _ := types.ListValueFrom(ctx, types.StringType, []string{})
+		cfg := stackConfigFromModel(ctx, c, &StackResourceModel{AdditionalEnvFiles: files})
+		if cfg.AdditionalEnvFiles == nil || len(cfg.AdditionalEnvFiles) != 0 {
+			t.Fatalf("expected empty non-nil list, got %#v", cfg.AdditionalEnvFiles)
+		}
+	})
+
+	t.Run("write_unset_leaves_server_value", func(t *testing.T) {
+		cfg := stackConfigFromModel(ctx, c, &StackResourceModel{AdditionalEnvFiles: types.ListUnknown(types.StringType)})
+		if cfg.AdditionalEnvFiles != nil {
+			t.Fatalf("expected nil (null) for unknown value, got %#v", cfg.AdditionalEnvFiles)
+		}
+	})
+
+	t.Run("read", func(t *testing.T) {
+		stack := &client.Stack{
+			ID:   client.OID{OID: "id1"},
+			Name: "test",
+			Config: client.StackConfig{AdditionalEnvFiles: []client.AdditionalEnvFile{
+				{Path: "compose.env", Track: true},
+				{Path: "untracked.env", Track: false},
+			}},
+		}
+		var data StackResourceModel
+		stackToModel(ctx, c, stack, &data)
+		var got []string
+		data.AdditionalEnvFiles.ElementsAs(ctx, &got, false)
+		if len(got) != 2 || got[0] != "compose.env" || got[1] != "untracked.env" {
+			t.Fatalf("additional_env_files = %v", got)
+		}
+	})
+
+	t.Run("read_none_is_empty_list", func(t *testing.T) {
+		var data StackResourceModel
+		stackToModel(ctx, c, &client.Stack{ID: client.OID{OID: "id1"}, Name: "test"}, &data)
+		if data.AdditionalEnvFiles.IsNull() || len(data.AdditionalEnvFiles.Elements()) != 0 {
+			t.Fatalf("expected empty list, got %v", data.AdditionalEnvFiles)
+		}
+	})
+}
+
+func TestAccStackResource_additionalEnvFiles(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccStackResourceConfig_additionalEnvFiles("tf-test-stack-env-files", `["compose.env"]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("komodo_stack.test", "additional_env_files.#", "1"),
+					resource.TestCheckResourceAttr("komodo_stack.test", "additional_env_files.0", "compose.env"),
+				),
+			},
+			{
+				Config: testAccStackResourceConfig_additionalEnvFiles("tf-test-stack-env-files", `["compose.env", "extra.env"]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("komodo_stack.test", "additional_env_files.#", "2"),
+					resource.TestCheckResourceAttr("komodo_stack.test", "additional_env_files.1", "extra.env"),
+				),
+			},
+			{
+				Config: testAccStackResourceConfig_additionalEnvFiles("tf-test-stack-env-files", `[]`),
+				Check:  resource.TestCheckResourceAttr("komodo_stack.test", "additional_env_files.#", "0"),
+			},
+		},
+	})
+}
+
+func testAccStackResourceConfig_additionalEnvFiles(name, files string) string {
+	return fmt.Sprintf(`
+resource "komodo_stack" "test" {
+  name                 = %q
+  additional_env_files = %s
+}
+`, name, files)
+}
+
+// Issue #18: removing the wrapper block must not fail with
+// "Provider produced inconsistent result after apply".
+func TestAccStackResource_wrapperRemoval(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "komodo_stack" "test" {
+  name = "tf-test-stack-wrapper-removal"
+  wrapper {
+    include = ["up"]
+  }
+}
+`,
+				Check: resource.TestCheckResourceAttr("komodo_stack.test", "wrapper.include.0", "up"),
+			},
+			{
+				Config: testAccStackResourceConfig_basic("tf-test-stack-wrapper-removal"),
+				Check:  resource.TestCheckNoResourceAttr("komodo_stack.test", "wrapper.include.#"),
+			},
+		},
+	})
+}

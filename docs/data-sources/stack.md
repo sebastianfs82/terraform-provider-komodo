@@ -28,6 +28,7 @@ data "komodo_stack" "example" {
 
 ### Read-Only
 
+- `additional_env_files` (List of String) Additional env files passed to `docker compose` via `--env-file`.
 - `alerts_enabled` (Boolean) Whether stack-state-change alerts are sent.
 - `auto_pull_enabled` (Boolean) Whether `compose pull` is run before every deploy.
 - `auto_update` (Attributes) Auto-update configuration. (see [below for nested schema](#nestedatt--auto_update))

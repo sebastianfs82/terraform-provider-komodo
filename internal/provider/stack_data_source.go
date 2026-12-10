@@ -61,6 +61,7 @@ type StackDataSourceModel struct {
 	ComposeCmdWrapper        types.String `tfsdk:"compose_cmd_wrapper"`
 	ComposeCmdWrapperInclude types.List   `tfsdk:"compose_cmd_wrapper_include"`
 	IgnoreServices           types.List   `tfsdk:"ignore_services"`
+	AdditionalEnvFiles       types.List   `tfsdk:"additional_env_files"`
 	Links                    types.List   `tfsdk:"links"`
 }
 
@@ -284,6 +285,11 @@ func (d *StackDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 				ElementType:         types.StringType,
 				MarkdownDescription: "Services ignored when checking stack health status.",
 			},
+			"additional_env_files": schema.ListAttribute{
+				Computed:            true,
+				ElementType:         types.StringType,
+				MarkdownDescription: "Additional env files passed to `docker compose` via `--env-file`.",
+			},
 			"links": schema.ListAttribute{
 				Computed:            true,
 				ElementType:         types.StringType,
@@ -462,6 +468,9 @@ func stackToDataSourceModel(ctx context.Context, c *client.Client, stack *client
 
 	ignoreServices, _ := types.ListValueFrom(ctx, types.StringType, stack.Config.IgnoreServices)
 	data.IgnoreServices = ignoreServices
+
+	additionalEnvFiles, _ := types.ListValueFrom(ctx, types.StringType, client.AdditionalEnvFilePaths(stack.Config.AdditionalEnvFiles))
+	data.AdditionalEnvFiles = additionalEnvFiles
 
 	links, _ := types.ListValueFrom(ctx, types.StringType, stack.Config.Links)
 	data.Links = links

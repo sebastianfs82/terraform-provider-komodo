@@ -3,6 +3,8 @@
 
 package client
 
+import "encoding/json"
+
 // Stack represents a Komodo stack resource.
 type Stack struct {
 	ID     OID         `json:"_id"`
@@ -51,6 +53,43 @@ type StackConfig struct {
 	ComposeCmdWrapper        string        `json:"compose_cmd_wrapper"`
 	ComposeCmdWrapperInclude []string      `json:"compose_cmd_wrapper_include"`
 	IgnoreServices           []string      `json:"ignore_services"`
+	// AdditionalEnvFiles is passed to docker compose via --env-file.
+	// nil is sent as null, which leaves the server value unchanged.
+	AdditionalEnvFiles []AdditionalEnvFile `json:"additional_env_files"`
+}
+
+// AdditionalEnvFile is an extra env file, relative to the run directory,
+// passed to docker compose via --env-file.
+type AdditionalEnvFile struct {
+	Path string `json:"path"`
+	// Track makes Komodo read and diff the file; when false it is only passed via --env-file.
+	Track bool `json:"track"`
+}
+
+// UnmarshalJSON accepts both the object form and a plain path string, which
+// older Komodo versions return.
+func (f *AdditionalEnvFile) UnmarshalJSON(b []byte) error {
+	var path string
+	if err := json.Unmarshal(b, &path); err == nil {
+		*f = AdditionalEnvFile{Path: path, Track: true}
+		return nil
+	}
+	type plain AdditionalEnvFile
+	v := plain{Track: true}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*f = AdditionalEnvFile(v)
+	return nil
+}
+
+// AdditionalEnvFilePaths returns the paths of the given env files.
+func AdditionalEnvFilePaths(files []AdditionalEnvFile) []string {
+	paths := make([]string, 0, len(files))
+	for _, f := range files {
+		paths = append(paths, f.Path)
+	}
+	return paths
 }
 
 // CreateStackRequest is the request body for CreateStack.
