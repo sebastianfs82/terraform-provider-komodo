@@ -110,8 +110,14 @@ func TestAccSwarmSecretResource_importThenPlan(t *testing.T) {
 			{
 				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
 			},
+			// Forget the secret without deleting it, so that the next step
+			// imports an unmanaged secret as a user would.
+			{
+				Config: testAccSwarmSecretForgetConfig(swarmServerID, "tf-acc-swarm-secret-import-plan"),
+			},
 			{
 				Config:             testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
+				ImportStateId:      "tf-acc-swarm-secret-import-plan:tf-acc-secret-import-plan",
 				ResourceName:       "komodo_swarm_secret.test",
 				ImportState:        true,
 				ImportStatePersist: true,
@@ -220,6 +226,25 @@ resource "komodo_swarm_secret" "test" {
   data  = %q
 }
 `, swarmName, swarmServerID, secretName, data)
+}
+
+// testAccSwarmSecretForgetConfig keeps the swarm and removes
+// komodo_swarm_secret.test from state without deleting the secret.
+func testAccSwarmSecretForgetConfig(swarmServerID, swarmName string) string {
+	return fmt.Sprintf(`
+resource "komodo_swarm" "test" {
+  name       = %q
+  server_ids = [%q]
+}
+
+removed {
+  from = komodo_swarm_secret.test
+
+  lifecycle {
+    destroy = false
+  }
+}
+`, swarmName, swarmServerID)
 }
 
 func testAccSwarmSecretResourceConfigLabels(swarmServerID, swarmName, secretName, labels string) string {
