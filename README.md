@@ -324,6 +324,10 @@ export TF_ACC=1
 export KOMODO_ENDPOINT="http://localhost:9120/"
 export KOMODO_USERNAME="admin"
 export KOMODO_PASSWORD="admin"
+# Optional: a server to run the tests on (default: the first server), and a
+# server that is a Docker Swarm manager (swarm secret tests skip without one)
+export KOMODO_TEST_SERVER_ID="..."
+export KOMODO_TEST_SWARM_SERVER_ID="..."
 go test -v -timeout 120m ./internal/provider/...
 
 # Regenerate documentation

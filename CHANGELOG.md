@@ -1,3 +1,13 @@
+## 0.13.2 (Unreleased)
+
+BUG FIXES:
+
+* **`komodo_network` resource:** Destroying the resource now removes the network from the server. It used to only drop it from state and left the network behind, so repeated create/destroy cycles could exhaust Docker's address pools ("could not find an available, non-overlapping IPv4 address pool"). If earlier versions left several networks with the same name, destroying removes all of them.
+* **`komodo_network` resource:** Creating a network whose name is already in use on the server now fails with an error that names the import ID, instead of adding a second network with the same name.
+* **`komodo_network` and `komodo_swarm_secret` resources:** Operations that Komodo accepts but that then fail on the server, for example creating a secret on a swarm without manager servers, now report Komodo's error. They used to be treated as successful.
+
+---
+
 ## 0.13.1 (December 17, 2026)
 
 Compatibility fixes for Komodo Core 2.3 and 2.4.

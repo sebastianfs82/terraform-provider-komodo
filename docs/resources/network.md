@@ -3,12 +3,12 @@
 page_title: "komodo_network Resource - Komodo"
 subcategory: "Networks"
 description: |-
-  Creates a docker network on a Komodo-managed server via docker network create {name}. Changing server or name forces a new resource. Note: there is no Komodo API endpoint to delete networks, so destroying this resource is a no-op on the server.
+  Creates a docker network on a Komodo-managed server via docker network create {name}. Changing server or name forces a new resource. Destroying the resource removes the network from the server with docker network rm, which fails while containers are still connected to it. Creating a network whose name is already in use on the server fails: import the existing network instead.
 ---
 
 # komodo_network (Resource)
 
-Creates a docker network on a Komodo-managed server via `docker network create {name}`. Changing `server` or `name` forces a new resource. Note: there is no Komodo API endpoint to delete networks, so destroying this resource is a no-op on the server.
+Creates a docker network on a Komodo-managed server via `docker network create {name}`. Changing `server` or `name` forces a new resource. Destroying the resource removes the network from the server with `docker network rm`, which fails while containers are still connected to it. Creating a network whose name is already in use on the server fails: import the existing network instead.
 
 ## Example Usage
 

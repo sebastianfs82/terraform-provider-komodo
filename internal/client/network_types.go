@@ -25,3 +25,9 @@ type NetworkListItem struct {
 	Ingress     *bool   `json:"ingress"`
 	InUse       bool    `json:"in_use"`
 }
+
+// DeleteNetworkRequest is the request payload for DeleteNetwork.
+type DeleteNetworkRequest struct {
+	Server string `json:"server"`
+	Name   string `json:"name"`
+}

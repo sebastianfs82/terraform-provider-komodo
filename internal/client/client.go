@@ -3640,62 +3640,34 @@ func (c *Client) RunSync(ctx context.Context, req RunSyncRequest) error {
 	return nil
 }
 
-// CreateSwarmSecret creates a secret on the target swarm.
+// CreateSwarmSecret creates a secret on the target swarm and waits until
+// Komodo has run the operation.
 func (c *Client) CreateSwarmSecret(ctx context.Context, req CreateSwarmSecretRequest) error {
-	payload := map[string]interface{}{
-		"type":   "CreateSwarmSecret",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.executeAndWait(ctx, "CreateSwarmSecret", req)
 }
 
-// RotateSwarmSecret rotates an existing secret's value on the target swarm.
+// RotateSwarmSecret rotates an existing secret's value on the target swarm and
+// waits until Komodo has run the operation.
 func (c *Client) RotateSwarmSecret(ctx context.Context, req RotateSwarmSecretRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RotateSwarmSecret",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.executeAndWait(ctx, "RotateSwarmSecret", req)
 }
 
-// RemoveSwarmSecrets removes one or more secrets from the target swarm.
+// RemoveSwarmSecrets removes one or more secrets from the target swarm and
+// waits until Komodo has run the operation. Secrets or swarms that no longer
+// exist are not an error.
 func (c *Client) RemoveSwarmSecrets(ctx context.Context, req RemoveSwarmSecretsRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RemoveSwarmSecrets",
-		"params": req,
+	err := c.executeAndWait(ctx, "RemoveSwarmSecrets", req)
+	if err != nil && isNotFoundMessage(err.Error()) {
+		return nil
 	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		bodyStr := strings.ToLower(string(body))
-		if strings.Contains(bodyStr, "not found") || strings.Contains(bodyStr, "did not find") {
-			return nil
-		}
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return err
+}
+
+// isNotFoundMessage reports whether an error message says that the target
+// does not exist.
+func isNotFoundMessage(msg string) bool {
+	msg = strings.ToLower(msg)
+	return strings.Contains(msg, "not found") || strings.Contains(msg, "did not find") || strings.Contains(msg, "no such")
 }
 
 // ListSwarmSecrets lists secrets configured on the target swarm.
@@ -3720,22 +3692,17 @@ func (c *Client) ListSwarmSecrets(ctx context.Context, req ListSwarmSecretsReque
 	return items, nil
 }
 
-// CreateNetwork creates a docker network on the specified server.
+// CreateNetwork creates a docker network on the specified server and returns
+// an error if Komodo could not create it.
 func (c *Client) CreateNetwork(ctx context.Context, req CreateNetworkRequest) error {
-	payload := map[string]interface{}{
-		"type":   "CreateNetwork",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/write", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.requestAndWait(ctx, "/write", "CreateNetwork", req)
+}
+
+// DeleteNetwork removes a docker network from the specified server and waits
+// until Komodo has run the operation. Name may be the network's name or ID;
+// use the ID when several networks share a name.
+func (c *Client) DeleteNetwork(ctx context.Context, req DeleteNetworkRequest) error {
+	return c.executeAndWait(ctx, "DeleteNetwork", req)
 }
 
 // ListDockerNetworks lists docker networks on the specified server.

@@ -45,7 +45,9 @@ func (r *NetworkResource) Schema(ctx context.Context, req resource.SchemaRequest
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Creates a docker network on a Komodo-managed server via `docker network create {name}`. " +
 			"Changing `server` or `name` forces a new resource. " +
-			"Note: there is no Komodo API endpoint to delete networks, so destroying this resource is a no-op on the server.",
+			"Destroying the resource removes the network from the server with `docker network rm`, " +
+			"which fails while containers are still connected to it. " +
+			"Creating a network whose name is already in use on the server fails: import the existing network instead.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -99,7 +101,23 @@ func (r *NetworkResource) Create(ctx context.Context, req resource.CreateRequest
 		"name":      data.Name.ValueString(),
 	})
 
-	err := r.client.CreateNetwork(ctx, client.CreateNetworkRequest{
+	// Docker allows several networks with the same name, and Read and Delete
+	// identify the network by name, so refuse to create a duplicate.
+	existing, err := r.client.ListDockerNetworks(ctx, data.ServerID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to list docker networks, got error: %s", err))
+		return
+	}
+	if len(networksNamed(existing, data.Name.ValueString())) > 0 {
+		resp.Diagnostics.AddError(
+			"Network Already Exists",
+			fmt.Sprintf("A docker network named %q already exists on server %q. Import it with the ID %q instead of creating it.",
+				data.Name.ValueString(), data.ServerID.ValueString(), data.ServerID.ValueString()+":"+data.Name.ValueString()),
+		)
+		return
+	}
+
+	err = r.client.CreateNetwork(ctx, client.CreateNetworkRequest{
 		Server: data.ServerID.ValueString(),
 		Name:   data.Name.ValueString(),
 	})
@@ -198,14 +216,50 @@ func (r *NetworkResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 
-	// The Komodo API does not provide a DeleteNetwork endpoint.
-	// The Terraform resource is removed from state, but the underlying docker
-	// network on the server is left intact and must be removed manually if needed.
-	tflog.Warn(ctx, "Docker network resource destroyed from Terraform state; the network on the server was NOT removed because the Komodo API has no DeleteNetwork endpoint",
-		map[string]interface{}{
-			"server_id": data.ServerID.ValueString(),
-			"name":      data.Name.ValueString(),
-		})
+	serverID := data.ServerID.ValueString()
+	name := data.Name.ValueString()
+	if serverID == "" || name == "" {
+		return
+	}
+
+	networks, err := r.client.ListDockerNetworks(ctx, serverID)
+	if err != nil {
+		if isNotFoundError(err) {
+			return
+		}
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to list docker networks, got error: %s", err))
+		return
+	}
+
+	// Delete by ID: a name is ambiguous to docker when several networks share
+	// it, e.g. duplicates left behind by provider versions before 0.13.2.
+	for _, n := range networksNamed(networks, name) {
+		target := name
+		if n.ID != nil && *n.ID != "" {
+			target = *n.ID
+		}
+		tflog.Debug(ctx, "Deleting docker network", map[string]interface{}{"server_id": serverID, "name": name, "id": target})
+		if err := r.client.DeleteNetwork(ctx, client.DeleteNetworkRequest{Server: serverID, Name: target}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to delete network %q, got error: %s", name, err))
+			return
+		}
+	}
+}
+
+// networksNamed returns the networks in the list that have the given name.
+func networksNamed(networks []client.NetworkListItem, name string) []client.NetworkListItem {
+	var out []client.NetworkListItem
+	for _, n := range networks {
+		if n.Name != nil && *n.Name == name {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func isNotFoundError(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "not found") || strings.Contains(msg, "cannot find") || strings.Contains(msg, "did not find")
 }
 
 func (r *NetworkResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

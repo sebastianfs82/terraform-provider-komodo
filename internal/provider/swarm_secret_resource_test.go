@@ -28,12 +28,13 @@ import (
 )
 
 func TestAccSwarmSecretResource_basic(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-basic", "tf-acc-secret-basic", "initial-value"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-basic", "tf-acc-secret-basic", "initial-value"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("komodo_swarm_secret.test", "name", "tf-acc-secret-basic"),
 					resource.TestCheckResourceAttr("komodo_swarm_secret.test", "swarm", "tf-acc-swarm-secret-basic"),
@@ -41,7 +42,7 @@ func TestAccSwarmSecretResource_basic(t *testing.T) {
 				),
 			},
 			{
-				Config:   testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-basic", "tf-acc-secret-basic", "initial-value"),
+				Config:   testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-basic", "tf-acc-secret-basic", "initial-value"),
 				PlanOnly: true,
 			},
 		},
@@ -49,18 +50,19 @@ func TestAccSwarmSecretResource_basic(t *testing.T) {
 }
 
 func TestAccSwarmSecretResource_rotate(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-rotate", "tf-acc-secret-rotate", "value-one"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-rotate", "tf-acc-secret-rotate", "value-one"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("komodo_swarm_secret.test", "name", "tf-acc-secret-rotate"),
 				),
 			},
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-rotate", "tf-acc-secret-rotate", "value-two"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-rotate", "tf-acc-secret-rotate", "value-two"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("komodo_swarm_secret.test", plancheck.ResourceActionUpdate),
@@ -75,18 +77,19 @@ func TestAccSwarmSecretResource_rotate(t *testing.T) {
 }
 
 func TestAccSwarmSecretResource_importState(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-import", "tf-acc-secret-import", "import-value"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import", "tf-acc-secret-import", "import-value"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("komodo_swarm_secret.test", "id"),
 				),
 			},
 			{
-				Config:                  testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-import", "tf-acc-secret-import", "import-value"),
+				Config:                  testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import", "tf-acc-secret-import", "import-value"),
 				ResourceName:            "komodo_swarm_secret.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
@@ -99,21 +102,22 @@ func TestAccSwarmSecretResource_importState(t *testing.T) {
 // After import, data is unknown to Terraform: the next apply must rotate the
 // secret in place, never destroy and recreate it.
 func TestAccSwarmSecretResource_importThenPlan(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
 			},
 			{
-				Config:             testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
+				Config:             testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
 				ResourceName:       "komodo_swarm_secret.test",
 				ImportState:        true,
 				ImportStatePersist: true,
 			},
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-import-plan", "tf-acc-secret-import-plan", "import-value"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("komodo_swarm_secret.test", plancheck.ResourceActionUpdate),
@@ -125,12 +129,13 @@ func TestAccSwarmSecretResource_importThenPlan(t *testing.T) {
 }
 
 func TestAccSwarmSecretResource_labels(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfigLabels("tf-acc-swarm-secret-labels", "tf-acc-secret-labels", `["env=test"]`),
+				Config: testAccSwarmSecretResourceConfigLabels(swarmServerID, "tf-acc-swarm-secret-labels", "tf-acc-secret-labels", `["env=test"]`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("komodo_swarm_secret.test", "labels.#", "1"),
 					resource.TestCheckResourceAttr("komodo_swarm_secret.test", "labels.0", "env=test"),
@@ -139,7 +144,7 @@ func TestAccSwarmSecretResource_labels(t *testing.T) {
 				),
 			},
 			{
-				Config: testAccSwarmSecretResourceConfigLabels("tf-acc-swarm-secret-labels", "tf-acc-secret-labels", `["env=test", "team=platform"]`),
+				Config: testAccSwarmSecretResourceConfigLabels(swarmServerID, "tf-acc-swarm-secret-labels", "tf-acc-secret-labels", `["env=test", "team=platform"]`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("komodo_swarm_secret.test", plancheck.ResourceActionDestroyBeforeCreate),
@@ -152,12 +157,13 @@ func TestAccSwarmSecretResource_labels(t *testing.T) {
 }
 
 func TestAccSwarmSecretResource_disappears(t *testing.T) {
+	swarmServerID := testAccSwarmSecretPreCheck(t)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSwarmSecretResourceConfig("tf-acc-swarm-secret-disappears", "tf-acc-secret-disappears", "disappear-value"),
+				Config: testAccSwarmSecretResourceConfig(swarmServerID, "tf-acc-swarm-secret-disappears", "tf-acc-secret-disappears", "disappear-value"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("komodo_swarm_secret.test", "id"),
 					testAccSwarmSecretDisappears("komodo_swarm_secret.test"),
@@ -189,10 +195,23 @@ func testAccSwarmSecretDisappears(resourceName string) resource.TestCheckFunc {
 	}
 }
 
-func testAccSwarmSecretResourceConfig(swarmName, secretName, data string) string {
+// testAccSwarmSecretPreCheck returns the ID of a Komodo server that is a
+// Docker Swarm manager, from KOMODO_TEST_SWARM_SERVER_ID. Swarm secrets can
+// only be managed through a swarm manager, so the test is skipped without one.
+func testAccSwarmSecretPreCheck(t *testing.T) string {
+	t.Helper()
+	id := os.Getenv("KOMODO_TEST_SWARM_SERVER_ID")
+	if id == "" {
+		t.Skip("skipping swarm secret acceptance test: set KOMODO_TEST_SWARM_SERVER_ID to a Komodo server that is a Docker Swarm manager")
+	}
+	return id
+}
+
+func testAccSwarmSecretResourceConfig(swarmServerID, swarmName, secretName, data string) string {
 	return fmt.Sprintf(`
 resource "komodo_swarm" "test" {
-  name = %q
+  name       = %q
+  server_ids = [%q]
 }
 
 resource "komodo_swarm_secret" "test" {
@@ -200,13 +219,14 @@ resource "komodo_swarm_secret" "test" {
   name  = %q
   data  = %q
 }
-`, swarmName, secretName, data)
+`, swarmName, swarmServerID, secretName, data)
 }
 
-func testAccSwarmSecretResourceConfigLabels(swarmName, secretName, labels string) string {
+func testAccSwarmSecretResourceConfigLabels(swarmServerID, swarmName, secretName, labels string) string {
 	return fmt.Sprintf(`
 resource "komodo_swarm" "test" {
-  name = %q
+  name       = %q
+  server_ids = [%q]
 }
 
 resource "komodo_swarm_secret" "test" {
@@ -215,7 +235,7 @@ resource "komodo_swarm_secret" "test" {
   data   = "labels-value"
   labels = %s
 }
-`, swarmName, secretName, labels)
+`, swarmName, swarmServerID, secretName, labels)
 }
 
 func wrongRawSwarmSecretPlan(t *testing.T, r *SwarmSecretResource) tfsdk.Plan {
