@@ -34,7 +34,7 @@ resource "komodo_api_key" "svc" {
 
 ### Required
 
-- `name` (String) A human-friendly name for the API key.
+- `name` (String) A human-friendly name for the API key. On Komodo 2.4 or later, changing it renames the key in place; on older versions, the key is replaced, which creates a new key and secret.
 
 ### Optional
 

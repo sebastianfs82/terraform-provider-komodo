@@ -1903,6 +1903,28 @@ func (c *Client) PauseStack(ctx context.Context, req PauseStackRequest) error {
 	return nil
 }
 
+// GetStackActionState returns which operations are running on a stack.
+func (c *Client) GetStackActionState(ctx context.Context, stack string) (*StackActionState, error) {
+	payload := map[string]interface{}{
+		"type":   "GetStackActionState",
+		"params": map[string]string{"stack": stack},
+	}
+	resp, err := c.doRequest(ctx, "/read", payload)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
+	}
+	var state StackActionState
+	if err := json.NewDecoder(resp.Body).Decode(&state); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+	return &state, nil
+}
+
 // DeployStack deploys the target stack (docker compose up).
 func (c *Client) DeployStack(ctx context.Context, req DeployStackRequest) error {
 	payload := map[string]interface{}{

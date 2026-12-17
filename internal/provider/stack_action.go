@@ -35,6 +35,11 @@ type StackActionModel struct {
 	// Shared by deploy / deploy_if_changed / stop / destroy
 	StopTime types.Int64 `tfsdk:"stop_time"`
 
+	// deploy / deploy_if_changed — per-run overrides of the stack config
+	AutoPullEnabled      types.Bool `tfsdk:"auto_pull_enabled"`
+	ForceRecreateEnabled types.Bool `tfsdk:"force_recreate_enabled"`
+	DestroyModeEnabled   types.Bool `tfsdk:"destroy_mode_enabled"`
+
 	// destroy only
 	RemoveOrphans types.Bool `tfsdk:"remove_orphans"`
 
@@ -84,6 +89,20 @@ func (a *StackAction) Schema(_ context.Context, _ action.SchemaRequest, resp *ac
 			"stop_time": schema.Int64Attribute{
 				Optional:            true,
 				MarkdownDescription: "Override the default termination max time in seconds. Applies to: `deploy`, `deploy_if_changed`, `destroy`, `stop`.",
+			},
+
+			// ── deploy / deploy_if_changed overrides ─────────────────────────
+			"auto_pull_enabled": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Overrides the stack's `auto_pull_enabled` for this run only. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.",
+			},
+			"force_recreate_enabled": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Overrides the stack's `force_recreate_enabled` for this run only, for example to recreate the containers once without changing the stack. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.",
+			},
+			"destroy_mode_enabled": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Overrides the stack's `destroy_mode_enabled` (destroy before deploy) for this run only. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.",
 			},
 
 			// ── destroy ───────────────────────────────────────────────────────
@@ -211,6 +230,24 @@ func readServices(ctx context.Context, data StackActionModel, out *[]string, res
 	return true
 }
 
+// stackDeployOverrides returns the per-run overrides that are set; unset ones
+// stay nil so Komodo uses the stack's config.
+func stackDeployOverrides(data StackActionModel) client.DeployOverrides {
+	return client.DeployOverrides{
+		AutoPull:            optionalBoolPtr(data.AutoPullEnabled),
+		ForceRecreate:       optionalBoolPtr(data.ForceRecreateEnabled),
+		DestroyBeforeDeploy: optionalBoolPtr(data.DestroyModeEnabled),
+	}
+}
+
+func optionalBoolPtr(v types.Bool) *bool {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	b := v.ValueBool()
+	return &b
+}
+
 func (a *StackAction) invokeDeploy(ctx context.Context, stackID string, data StackActionModel, resp *action.InvokeResponse) {
 	execReq := client.DeployStackRequest{Stack: stackID, Services: []string{}}
 	if !readServices(ctx, data, &execReq.Services, resp) {
@@ -220,6 +257,7 @@ func (a *StackAction) invokeDeploy(ctx context.Context, stackID string, data Sta
 		v := data.StopTime.ValueInt64()
 		execReq.StopTime = &v
 	}
+	execReq.DeployOverrides = stackDeployOverrides(data)
 	if err := a.client.DeployStack(ctx, execReq); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to deploy stack, got error: %s", err))
 	}
@@ -231,6 +269,7 @@ func (a *StackAction) invokeDeployIfChanged(ctx context.Context, stackID string,
 		v := data.StopTime.ValueInt64()
 		execReq.StopTime = &v
 	}
+	execReq.DeployOverrides = stackDeployOverrides(data)
 	if err := a.client.DeployStackIfChanged(ctx, execReq); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to deploy stack if changed, got error: %s", err))
 	}

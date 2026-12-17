@@ -81,10 +81,13 @@ action "komodo_stack" "run_service" {
 
 ### Optional
 
+- `auto_pull_enabled` (Boolean) Overrides the stack's `auto_pull_enabled` for this run only. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.
 - `command` (List of String) Command and arguments to pass to the container. Applies to: `run_service`.
+- `destroy_mode_enabled` (Boolean) Overrides the stack's `destroy_mode_enabled` (destroy before deploy) for this run only. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.
 - `detach` (Boolean) Detach container after run. Applies to: `run_service`.
 - `entrypoint` (String) Override the container entrypoint. Applies to: `run_service`.
 - `env` (Map of String) Extra environment variables for the container. Applies to: `run_service`.
+- `force_recreate_enabled` (Boolean) Overrides the stack's `force_recreate_enabled` for this run only, for example to recreate the containers once without changing the stack. If unset, the stack's setting is used. Applies to: `deploy`, `deploy_if_changed`. Requires Komodo 2.4 or later; older versions ignore it.
 - `no_deps` (Boolean) Do not start linked services. Applies to: `run_service`.
 - `no_tty` (Boolean) Do not allocate a TTY. Applies to: `run_service`.
 - `pull` (Boolean) Pull the image before running. Applies to: `run_service`.

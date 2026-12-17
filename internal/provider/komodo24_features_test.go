@@ -9,16 +9,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/sebastianfs82/terraform-provider-komodo/internal/client"
 )
@@ -328,6 +332,7 @@ func apiKeyMockServer(t *testing.T, update string) (*client.Client, func() []api
 }
 
 type apiKeyValues struct {
+	name    string // "k" when empty
 	enabled bool
 	cidrs   []string
 }
@@ -343,6 +348,10 @@ func apiKeyRaw(t *testing.T, r *ApiKeyResource, known bool, v apiKeyValues) (fwr
 		}
 		return tftypes.NewValue(tftypes.String, s)
 	}
+	name := v.name
+	if name == "" {
+		name = "k"
+	}
 	cidrs := make([]tftypes.Value, len(v.cidrs))
 	for i, c := range v.cidrs {
 		cidrs[i] = tftypes.NewValue(tftypes.String, c)
@@ -351,7 +360,7 @@ func apiKeyRaw(t *testing.T, r *ApiKeyResource, known bool, v apiKeyValues) (fwr
 		"id":              str("K-1"),
 		"key":             str("K-1"),
 		"secret":          str("S-1"),
-		"name":            tftypes.NewValue(tftypes.String, "k"),
+		"name":            tftypes.NewValue(tftypes.String, name),
 		"user_id":         str("u1"),
 		"service_user_id": tftypes.NewValue(tftypes.String, nil),
 		"created_at":      str("1970-01-01T00:00:00Z"),
@@ -538,6 +547,266 @@ func TestUnitProcedureParamsFromAPI(t *testing.T) {
 	for _, raw := range []string{`{}`, `{"force_recreate":null}`, `null`, `not json`} {
 		if m := procedureParamsFromAPI(json.RawMessage(raw)); !m.IsNull() {
 			t.Errorf("procedureParamsFromAPI(%s) = %v, want null map", raw, m)
+		}
+	}
+}
+
+// stackActionConfig builds a komodo_stack action config with every attribute
+// null except id, action and the given bool overrides.
+func stackActionConfig(ctx context.Context, t *testing.T, act string, bools map[string]bool) action.InvokeRequest {
+	t.Helper()
+	schm := stackActionSchema(ctx)
+	vals := map[string]tftypes.Value{}
+	objType, ok := schm.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	if !ok {
+		t.Fatalf("stack action schema type is %T, want tftypes.Object", schm.Schema.Type().TerraformType(ctx))
+	}
+	for name, attrType := range objType.AttributeTypes {
+		vals[name] = tftypes.NewValue(attrType, nil)
+	}
+	vals["id"] = tftypes.NewValue(tftypes.String, "stack-id")
+	vals["action"] = tftypes.NewValue(tftypes.String, act)
+	for k, v := range bools {
+		vals[k] = tftypes.NewValue(tftypes.Bool, v)
+	}
+	raw := tftypes.NewValue(schm.Schema.Type().TerraformType(ctx), vals)
+	return action.InvokeRequest{Config: tfsdk.Config{Schema: schm.Schema, Raw: raw}}
+}
+
+func TestUnitStackAction_deployOverrides(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		act, request string
+	}{
+		{"deploy", "DeployStack"},
+		{"deploy_if_changed", "DeployStackIfChanged"},
+	} {
+		t.Run(tc.act, func(t *testing.T) {
+			c, calls := cancelMockServer(t, `{}`)
+			a := &StackAction{client: c}
+
+			// Overrides that are set are sent, unset ones are left out.
+			resp := &action.InvokeResponse{}
+			a.Invoke(ctx, stackActionConfig(ctx, t, tc.act, map[string]bool{
+				"force_recreate_enabled": true,
+				"auto_pull_enabled":      false,
+			}), resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected error: %s", resp.Diagnostics)
+			}
+			got := calls()
+			if len(got) != 1 || got[0].Type != tc.request {
+				t.Fatalf("calls = %+v, want one %s", got, tc.request)
+			}
+			p := got[0].Params
+			if p["force_recreate"] != true || p["auto_pull"] != false {
+				t.Errorf("params = %v, want force_recreate=true auto_pull=false", p)
+			}
+			if _, ok := p["destroy_before_deploy"]; ok {
+				t.Errorf("params = %v, destroy_before_deploy should be left out", p)
+			}
+
+			// Without overrides none of the keys are sent.
+			resp = &action.InvokeResponse{}
+			a.Invoke(ctx, stackActionConfig(ctx, t, tc.act, nil), resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected error: %s", resp.Diagnostics)
+			}
+			p = calls()[1].Params
+			for _, k := range []string{"force_recreate", "auto_pull", "destroy_before_deploy"} {
+				if _, ok := p[k]; ok {
+					t.Errorf("params = %v, %s should be left out", p, k)
+				}
+			}
+		})
+	}
+}
+
+func TestUnitApiKeyResource_updateRename(t *testing.T) {
+	c, calls := apiKeyMockServer(t, `{"key":"K-1","name":"renamed","enabled":true,"cidr_whitelist":[]}`)
+	r := &ApiKeyResource{client: c}
+	s, stateRaw := apiKeyRaw(t, r, true, apiKeyValues{enabled: true})
+	_, planRaw := apiKeyRaw(t, r, true, apiKeyValues{name: "renamed", enabled: true})
+	resp := &fwresource.UpdateResponse{State: tfsdk.State{Schema: s.Schema}}
+	r.Update(context.Background(), fwresource.UpdateRequest{
+		Plan:  tfsdk.Plan{Schema: s.Schema, Raw: planRaw},
+		State: tfsdk.State{Schema: s.Schema, Raw: stateRaw},
+	}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected error: %v", resp.Diagnostics)
+	}
+	cs := calls()
+	if len(cs) != 1 || cs[0].Type != "UpdateApiKey" {
+		t.Fatalf("expected one UpdateApiKey call, got %+v", cs)
+	}
+	p := cs[0].Params
+	if p["key"] != "K-1" || p["name"] != "renamed" {
+		t.Errorf("update params = %v, want key K-1 renamed", p)
+	}
+	for _, k := range []string{"enabled", "cidr_whitelist"} {
+		if _, ok := p[k]; ok {
+			t.Errorf("unchanged %s must not be sent, got %v", k, p)
+		}
+	}
+}
+
+// versionMockServer answers GetVersion with the given version, or with an
+// error when version is empty.
+func versionMockServer(t *testing.T, version string) *client.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if version == "" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprintf(w, `{"version":%q}`, version)
+	}))
+	t.Cleanup(srv.Close)
+	return client.NewClientWithApiKey(srv.URL, "key", "secret")
+}
+
+func TestUnitApiKeyResource_modifyPlanRename(t *testing.T) {
+	for _, tc := range []struct {
+		version     string
+		newName     string
+		wantReplace bool
+	}{
+		{"2.4.0", "renamed", false},
+		{"2.5.1", "renamed", false},
+		{"2.3.4", "renamed", true},
+		{"", "renamed", true}, // version check failed
+		{"2.3.4", "k", false}, // name unchanged
+	} {
+		t.Run(tc.version+"/"+tc.newName, func(t *testing.T) {
+			r := &ApiKeyResource{client: versionMockServer(t, tc.version)}
+			s, stateRaw := apiKeyRaw(t, r, true, apiKeyValues{enabled: true})
+			_, planRaw := apiKeyRaw(t, r, true, apiKeyValues{name: tc.newName, enabled: true})
+			plan := tfsdk.Plan{Schema: s.Schema, Raw: planRaw}
+			resp := &fwresource.ModifyPlanResponse{Plan: plan}
+			r.ModifyPlan(context.Background(), fwresource.ModifyPlanRequest{
+				Plan:  plan,
+				State: tfsdk.State{Schema: s.Schema, Raw: stateRaw},
+			}, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected error: %v", resp.Diagnostics)
+			}
+			if got := len(resp.RequiresReplace) > 0; got != tc.wantReplace {
+				t.Errorf("requires replace = %v (%v), want %v", got, resp.RequiresReplace, tc.wantReplace)
+			}
+		})
+	}
+}
+
+// TestAccStackAction_deployOverrides deploys a stack through the komodo_stack
+// action with all per-run overrides set, so Komodo has to accept them.
+func TestAccStackAction_deployOverrides(t *testing.T) {
+	const name = "tf-acc-stack-action-overrides"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+data "komodo_servers" "all" {}
+
+resource "komodo_stack" "test" {
+  name      = %q
+  server_id = data.komodo_servers.all.servers[0].id
+
+  source {
+    contents = <<-EOT
+      services:
+        web:
+          image: nginx:latest
+    EOT
+  }
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.komodo_stack.deploy]
+    }
+  }
+}
+
+action "komodo_stack" "deploy" {
+  config {
+    id                     = komodo_stack.test.id
+    action                 = "deploy"
+    force_recreate_enabled = true
+    auto_pull_enabled      = false
+    destroy_mode_enabled   = true
+  }
+}
+`, name),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("komodo_stack.test", "name", name),
+					// The action returns once Komodo accepts the deploy; wait
+					// for it, or destroying the stack fails while it is busy.
+					testAccWaitForStackIdle(name),
+				),
+			},
+		},
+	})
+}
+
+// TestAccApiKeyResource_renameInPlace checks that renaming a key on Komodo
+// 2.4 updates it in place and keeps the key.
+func TestAccApiKeyResource_renameInPlace(t *testing.T) {
+	var key string
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `resource "komodo_api_key" "test" { name = "tf-acc-api-key-rename" }`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("komodo_api_key.test", "name", "tf-acc-api-key-rename"),
+					func(s *terraform.State) error {
+						key = s.RootModule().Resources["komodo_api_key.test"].Primary.Attributes["key"]
+						return nil
+					},
+				),
+			},
+			{
+				Config: `resource "komodo_api_key" "test" { name = "tf-acc-api-key-renamed" }`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("komodo_api_key.test", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("komodo_api_key.test", "name", "tf-acc-api-key-renamed"),
+					func(s *terraform.State) error {
+						if got := s.RootModule().Resources["komodo_api_key.test"].Primary.Attributes["key"]; got != key {
+							return fmt.Errorf("key changed from %s to %s, want an in-place rename", key, got)
+						}
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
+// testAccWaitForStackIdle waits up to five minutes until no operation is
+// running on the stack.
+func testAccWaitForStackIdle(stack string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		c := client.NewClient(os.Getenv("KOMODO_ENDPOINT"), os.Getenv("KOMODO_USERNAME"), os.Getenv("KOMODO_PASSWORD"))
+		deadline := time.Now().Add(5 * time.Minute)
+		for {
+			state, err := c.GetStackActionState(context.Background(), stack)
+			if err != nil {
+				return err
+			}
+			if !state.Busy() {
+				return nil
+			}
+			if time.Now().After(deadline) {
+				return fmt.Errorf("stack %s still busy after 5 minutes: %+v", stack, *state)
+			}
+			time.Sleep(2 * time.Second)
 		}
 	}
 }

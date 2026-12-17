@@ -1,3 +1,12 @@
+## 0.15.0 (Unreleased)
+
+ENHANCEMENTS:
+
+* **`komodo_stack` action:** Added `force_recreate_enabled`, `auto_pull_enabled` and `destroy_mode_enabled` to `deploy` and `deploy_if_changed`. They override the stack's settings for that run only, for example to recreate the containers once without changing the stack. Unset, the stack's settings apply. Requires Komodo 2.4; older versions ignore them.
+* **`komodo_api_key` resource:** Changing `name` now renames the key in place on Komodo 2.4 or later, keeping its key and secret. On older versions, or when the provider cannot read the Komodo version, the key is still replaced.
+
+---
+
 ## 0.14.0 (December 17, 2026)
 
 Support for new Komodo 2.3 and 2.4 options, and cancel actions.

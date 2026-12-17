@@ -27,6 +27,7 @@ import (
 var _ resource.Resource = &ApiKeyResource{}
 var _ resource.ResourceWithImportState = &ApiKeyResource{}
 var _ resource.ResourceWithValidateConfig = &ApiKeyResource{}
+var _ resource.ResourceWithModifyPlan = &ApiKeyResource{}
 
 func NewApiKeyResource() resource.Resource {
 	return &ApiKeyResource{}
@@ -83,11 +84,9 @@ func (r *ApiKeyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				},
 			},
 			"name": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "A human-friendly name for the API key.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				Required: true,
+				MarkdownDescription: "A human-friendly name for the API key. On Komodo 2.4 or later, changing it renames the key in place; " +
+					"on older versions, the key is replaced, which creates a new key and secret.",
 			},
 			"user_id": schema.StringAttribute{
 				Computed:            true,
@@ -296,8 +295,9 @@ func (r *ApiKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 }
 
 func (r *ApiKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	// Only enabled and cidr_whitelist change in place; every other
-	// configurable attribute requires replacement.
+	// name, enabled and cidr_whitelist change in place; every other
+	// configurable attribute requires replacement. ModifyPlan only lets a
+	// name change through to here on Komodo 2.4 or later.
 	var plan, state ApiKeyResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -310,6 +310,11 @@ func (r *ApiKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 
 	update := client.UpdateApiKeyRequest{Key: state.Key.ValueString()}
 	changed := false
+	if !plan.Name.Equal(state.Name) {
+		v := plan.Name.ValueString()
+		update.Name = &v
+		changed = true
+	}
 	if !plan.Enabled.Equal(state.Enabled) {
 		v := plan.Enabled.ValueBool()
 		update.Enabled = &v
@@ -336,6 +341,30 @@ func (r *ApiKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// ModifyPlan replaces the key when its name changes on Komodo before 2.4,
+// which cannot rename keys. When the version cannot be read, it replaces the
+// key too, so the apply does not fail half-way.
+func (r *ApiKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || r.client == nil {
+		return
+	}
+	var plan, state ApiKeyResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if plan.Name.IsUnknown() || plan.Name.Equal(state.Name) {
+		return
+	}
+	version, err := r.client.GetVersion(ctx)
+	if err == nil && versionAtLeast(version.Version, 2, 4, 0) {
+		return
+	}
+	tflog.Debug(ctx, "Komodo cannot rename API keys before 2.4; replacing the key", map[string]interface{}{"key": state.Key.ValueString()})
+	resp.RequiresReplace = append(resp.RequiresReplace, path.Root("name"))
 }
 
 // apiKeyAccessToModel sets enabled and cidr_whitelist from Komodo's response.

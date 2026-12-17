@@ -146,6 +146,15 @@ type DeployStackRequest struct {
 	Stack    string   `json:"stack"`
 	Services []string `json:"services"`
 	StopTime *int64   `json:"stop_time,omitempty"`
+	DeployOverrides
+}
+
+// DeployOverrides override Stack config options for one deploy (Komodo 2.4).
+// Nil fields use the Stack's config; Komodo before 2.4 ignores them.
+type DeployOverrides struct {
+	AutoPull            *bool `json:"auto_pull,omitempty"`
+	ForceRecreate       *bool `json:"force_recreate,omitempty"`
+	DestroyBeforeDeploy *bool `json:"destroy_before_deploy,omitempty"`
 }
 
 // DestroyStackActionRequest is the request body for the DestroyStack execute action.
@@ -178,6 +187,7 @@ type PullStackRequest struct {
 type DeployStackIfChangedRequest struct {
 	Stack    string `json:"stack"`
 	StopTime *int64 `json:"stop_time,omitempty"`
+	DeployOverrides
 }
 
 // RunStackServiceRequest is the request body for the RunStackService execute action.
@@ -194,4 +204,22 @@ type RunStackServiceRequest struct {
 	User         *string           `json:"user,omitempty"`
 	Entrypoint   *string           `json:"entrypoint,omitempty"`
 	Pull         *bool             `json:"pull,omitempty"`
+}
+
+// StackActionState reports which operations are running on a stack.
+type StackActionState struct {
+	Pulling    bool `json:"pulling"`
+	Deploying  bool `json:"deploying"`
+	Starting   bool `json:"starting"`
+	Restarting bool `json:"restarting"`
+	Pausing    bool `json:"pausing"`
+	Unpausing  bool `json:"unpausing"`
+	Stopping   bool `json:"stopping"`
+	Destroying bool `json:"destroying"`
+}
+
+// Busy reports whether any operation is running on the stack.
+func (s StackActionState) Busy() bool {
+	return s.Pulling || s.Deploying || s.Starting || s.Restarting ||
+		s.Pausing || s.Unpausing || s.Stopping || s.Destroying
 }
