@@ -1,0 +1,92 @@
+# Copyright IBM Corp. 2026
+# SPDX-License-Identifier: MPL-2.0
+
+# Komodo Core and Periphery for the acceptance tests in CI, based on Komodo's
+# compose/mongo.compose.yaml. Periphery manages the runner's own Docker.
+# Throwaway instance: the credentials below are not secret.
+#
+#   docker compose -f .github/komodo/compose.yaml up -d --wait
+
+name: komodo-ci
+
+services:
+  mongo:
+    image: mongo:9.0.9
+    command: --quiet --wiredTigerCacheSizeGB 0.25
+    labels:
+      komodo.skip: ""
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet 127.0.0.1/test --eval 'quit(db.runCommand({ ping: 1 }).ok ? 0 : 2)'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  core:
+    image: ghcr.io/moghtech/komodo-core:${KOMODO_VERSION:-2.4.0}
+    init: true
+    labels:
+      komodo.skip: ""
+    # Core reads Periphery's public key once at startup, so Periphery must
+    # have written it to the shared keys volume first. Periphery trusts the
+    # first Core it reaches and retries until Core is up.
+    depends_on:
+      mongo:
+        condition: service_healthy
+      periphery:
+        condition: service_started
+    ports:
+      - 127.0.0.1:9120:9120
+    environment:
+      KOMODO_DATABASE_ADDRESS: mongo:27017
+      KOMODO_DATABASE_USERNAME: admin
+      KOMODO_DATABASE_PASSWORD: admin
+      KOMODO_HOST: http://localhost:9120
+      KOMODO_PERIPHERY_PUBLIC_KEYS: file:/config/keys/periphery.pub
+      KOMODO_LOCAL_AUTH: "true"
+      KOMODO_INIT_ADMIN_USERNAME: admin
+      KOMODO_INIT_ADMIN_PASSWORD: komodo-ci-admin
+      KOMODO_FIRST_SERVER_NAME: local
+      KOMODO_DISABLE_INIT_RESOURCES: "true"
+      KOMODO_DISABLE_CONFIRM_DIALOG: "true"
+      KOMODO_JWT_SECRET: komodo-ci-jwt-secret-for-the-acceptance-tests
+      KOMODO_WEBHOOK_SECRET: komodo-ci-webhook-secret
+      KOMODO_MONITORING_INTERVAL: 5-sec
+      KOMODO_RESOURCE_POLL_INTERVAL: 1-hr
+    volumes:
+      - keys:/config/keys
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:9120 > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  periphery:
+    image: ghcr.io/moghtech/komodo-periphery:${KOMODO_VERSION:-2.4.0}
+    init: true
+    labels:
+      komodo.skip: ""
+    environment:
+      PERIPHERY_CORE_ADDRESS: ws://core:9120
+      PERIPHERY_CONNECT_AS: local
+      PERIPHERY_CORE_PUBLIC_KEYS: file:/config/keys/core.pub
+      PERIPHERY_ROOT_DIRECTORY: /etc/komodo
+      PERIPHERY_DISABLE_TERMINALS: "false"
+      PERIPHERY_DISABLE_CONTAINER_TERMINALS: "false"
+      PERIPHERY_INCLUDE_DISK_MOUNTS: /etc/hostname
+    volumes:
+      - keys:/config/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /proc:/proc
+      # Must be the same path inside and outside the container.
+      - /etc/komodo:/etc/komodo
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/periphery-healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  keys:
