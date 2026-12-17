@@ -1,3 +1,23 @@
+## 0.13.1 (December 17, 2026)
+
+Compatibility fixes for Komodo Core 2.3 and 2.4.
+
+BUG FIXES:
+
+* **Data sources and `komodo_terminal`:** Komodo 2.3 paginates resource lists with a default of 50 items. List data sources (`komodo_stacks`, `komodo_deployments`, `komodo_builds`, `komodo_servers`, `komodo_swarms`, `komodo_repos`, `komodo_procedures`, `komodo_actions`, `komodo_alerters`, `komodo_builders`, `komodo_resource_syncs`, `komodo_terminals`) now return all results instead of the first 50. `komodo_networks` now covers all servers, `komodo_builds` and `komodo_resource_syncs` resolve repos beyond the first 50, and `komodo_terminal` no longer treats a terminal past the first page as deleted.
+* **`komodo_builder` resource / data source:** Server builders no longer fail with "Provider produced inconsistent result after apply" on Komodo 2.3 and later, which replaced `server_id` with `server_ids`.
+* **`komodo_builder` resource:** URL builders with a `passkey` no longer fail with "Provider produced inconsistent result after apply" on Komodo 2.4, which removed passkey authentication and no longer returns it.
+
+ENHANCEMENTS:
+
+* **`komodo_builder` resource / data source:** Added `server_config.server_ids` for Server builders that use several servers; builds overflow to later servers as needed. Requires Komodo 2.3 or later. `server_id` and `server_ids` conflict; whichever is not set reflects the other.
+
+DEPRECATIONS:
+
+* **`komodo_builder` resource:** `url_config.passkey` is deprecated. Komodo 2.4 removed Periphery passkey authentication; use `periphery_public_key` instead.
+
+---
+
 ## 0.13.0 (December 10, 2026)
 
 FEATURES:
