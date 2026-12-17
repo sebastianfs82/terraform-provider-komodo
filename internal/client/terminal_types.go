@@ -118,4 +118,7 @@ type DeleteTerminalRequest struct {
 type ListTerminalsRequest struct {
 	Target   *TerminalTarget `json:"target,omitempty"`
 	UseNames bool            `json:"use_names"`
+	// Limit is always sent; 0 returns all terminals (Komodo 2.3+ paginates
+	// with a default of 50). Older Komodo versions ignore it.
+	Limit int `json:"limit"`
 }

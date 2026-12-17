@@ -208,6 +208,11 @@ func (c *Client) Endpoint() string {
 	return c.endpoint
 }
 
+// allResults is sent as "limit" on paginated list requests. Komodo 2.3
+// paginates resource lists with a default of 50 items per page; 0 returns
+// all results. Komodo 2.0–2.2 ignore the field.
+const allResults = 0
+
 // ErrNotConfigured is returned when the client is used before the provider
 // has been configured, e.g. while its endpoint is still unknown during plan.
 var ErrNotConfigured = errors.New("the Komodo provider is not configured yet: its endpoint or credentials depend on values " +
@@ -1601,7 +1606,7 @@ func (c *Client) DeleteGitRepository(ctx context.Context, id string) error {
 func (c *Client) ListGitRepositories(ctx context.Context) ([]GitRepository, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullRepos",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -1783,7 +1788,7 @@ func (c *Client) DeleteStack(ctx context.Context, id string) error {
 func (c *Client) ListStacks(ctx context.Context) ([]Stack, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullStacks",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -1923,7 +1928,7 @@ func (c *Client) GetServer(ctx context.Context, nameOrID string) (*Server, error
 func (c *Client) ListServers(ctx context.Context) ([]Server, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullServers",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -2598,7 +2603,7 @@ func (c *Client) DeleteBuilder(ctx context.Context, id string) error {
 func (c *Client) ListBuilders(ctx context.Context) ([]Builder, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullBuilders",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -2724,7 +2729,7 @@ func (c *Client) DeleteAlerter(ctx context.Context, id string) error {
 func (c *Client) ListAlerters(ctx context.Context) ([]Alerter, error) {
 	payload := map[string]interface{}{
 		"type":   "ListAlerters",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -2852,7 +2857,7 @@ func (c *Client) DeleteAction(ctx context.Context, id string) error {
 func (c *Client) ListActions(ctx context.Context) ([]Action, error) {
 	payload := map[string]interface{}{
 		"type":   "ListActions",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -2992,7 +2997,7 @@ func (c *Client) DeleteBuild(ctx context.Context, id string) error {
 func (c *Client) ListBuilds(ctx context.Context) ([]Build, error) {
 	payload := map[string]interface{}{
 		"type":   "ListBuilds",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3014,7 +3019,7 @@ func (c *Client) ListBuilds(ctx context.Context) ([]Build, error) {
 func (c *Client) ListFullBuilds(ctx context.Context) ([]Build, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullBuilds",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3154,7 +3159,7 @@ func (c *Client) DeleteDeployment(ctx context.Context, id string) error {
 func (c *Client) ListDeployments(ctx context.Context) ([]Deployment, error) {
 	payload := map[string]interface{}{
 		"type":   "ListDeployments",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3176,7 +3181,7 @@ func (c *Client) ListDeployments(ctx context.Context) ([]Deployment, error) {
 func (c *Client) ListFullDeployments(ctx context.Context) ([]Deployment, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullDeployments",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3315,7 +3320,7 @@ func (c *Client) DeleteProcedure(ctx context.Context, id string) error {
 func (c *Client) ListProcedures(ctx context.Context) ([]Procedure, error) {
 	payload := map[string]interface{}{
 		"type":   "ListProcedures",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3387,7 +3392,7 @@ func (c *Client) GetResourceSync(ctx context.Context, id string) (*ResourceSync,
 func (c *Client) ListResourceSyncs(ctx context.Context) ([]ResourceSync, error) {
 	payload := map[string]interface{}{
 		"type":   "ListResourceSyncs",
-		"params": map[string]interface{}{},
+		"params": map[string]interface{}{"limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3409,7 +3414,7 @@ func (c *Client) ListResourceSyncs(ctx context.Context) ([]ResourceSync, error) 
 func (c *Client) ListFullResourceSyncs(ctx context.Context) ([]ResourceSync, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullResourceSyncs",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
@@ -3599,7 +3604,7 @@ func (c *Client) DeleteSwarm(ctx context.Context, id string) error {
 func (c *Client) ListSwarms(ctx context.Context) ([]Swarm, error) {
 	payload := map[string]interface{}{
 		"type":   "ListFullSwarms",
-		"params": map[string]interface{}{"query": map[string]interface{}{}},
+		"params": map[string]interface{}{"query": map[string]interface{}{}, "limit": allResults},
 	}
 	resp, err := c.doRequest(ctx, "/read", payload)
 	if err != nil {
