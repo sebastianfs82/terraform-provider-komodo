@@ -1,4 +1,4 @@
-## 0.14.0 (Unreleased)
+## 0.14.0 (December 17, 2026)
 
 Support for new Komodo 2.3 and 2.4 options, and cancel actions.
 
