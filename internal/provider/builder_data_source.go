@@ -85,7 +85,12 @@ func (d *BuilderDataSource) Schema(ctx context.Context, req datasource.SchemaReq
 				Attributes: map[string]schema.Attribute{
 					"server_id": schema.StringAttribute{
 						Computed:            true,
-						MarkdownDescription: "The ID of the Komodo server used as the builder.",
+						MarkdownDescription: "The ID of the Komodo server used as the builder. With several servers, the first one.",
+					},
+					"server_ids": schema.ListAttribute{
+						Computed:            true,
+						ElementType:         types.StringType,
+						MarkdownDescription: "The IDs of the Komodo servers used as builders.",
 					},
 				},
 			},

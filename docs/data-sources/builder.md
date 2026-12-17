@@ -64,7 +64,8 @@ Read-Only:
 
 Read-Only:
 
-- `server_id` (String) The ID of the Komodo server used as the builder.
+- `server_id` (String) The ID of the Komodo server used as the builder. With several servers, the first one.
+- `server_ids` (List of String) The IDs of the Komodo servers used as builders.
 
 
 <a id="nestedatt--url_config"></a>

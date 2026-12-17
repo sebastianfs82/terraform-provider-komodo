@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -51,7 +54,8 @@ type UrlConfigModel struct {
 }
 
 type ServerConfigModel struct {
-	ServerID types.String `tfsdk:"server_id"`
+	ServerID  types.String `tfsdk:"server_id"`
+	ServerIDs types.List   `tfsdk:"server_ids"`
 }
 
 type AwsConfigModel struct {
@@ -139,7 +143,8 @@ func (r *BuilderResource) Schema(ctx context.Context, req resource.SchemaRequest
 					"passkey": schema.StringAttribute{
 						Optional:            true,
 						Computed:            true,
-						MarkdownDescription: "Deprecated. Optional passkey for Periphery authentication.",
+						MarkdownDescription: "Deprecated. Optional passkey for Periphery authentication. Komodo 2.4 removed passkey authentication and ignores this value.",
+						DeprecationMessage:  "Komodo 2.4 removed Periphery passkey authentication. Use periphery_public_key instead.",
 						PlanModifiers: []planmodifier.String{
 							stringplanmodifier.UseStateForUnknown(),
 						},
@@ -152,9 +157,25 @@ func (r *BuilderResource) Schema(ctx context.Context, req resource.SchemaRequest
 					"server_id": schema.StringAttribute{
 						Optional:            true,
 						Computed:            true,
-						MarkdownDescription: "The ID of the Komodo server to use as the builder.",
+						MarkdownDescription: "The ID of the Komodo server to use as the builder. Conflicts with `server_ids`; when `server_ids` is set, this is its first entry.",
+						Validators: []validator.String{
+							stringvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName("server_ids")),
+						},
 						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
+							builderServerIDFromList{},
+						},
+					},
+					"server_ids": schema.ListAttribute{
+						Optional:            true,
+						Computed:            true,
+						ElementType:         types.StringType,
+						MarkdownDescription: "The IDs of the Komodo servers to use as builders. Builds overflow to later servers as needed. Requires Komodo 2.3 or later. Conflicts with `server_id`; when `server_id` is set, this contains only that server.",
+						Validators: []validator.List{
+							listvalidator.SizeAtLeast(1),
+							listvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName("server_id")),
+						},
+						PlanModifiers: []planmodifier.List{
+							builderServerIDsFromID{},
 						},
 					},
 				},
@@ -480,10 +501,8 @@ func builderConfigInputFromModel(ctx context.Context, data *BuilderResourceModel
 			return client.BuilderConfigInput{}, fmt.Errorf("server_config is required when builder_type is Server")
 		}
 		return client.BuilderConfigInput{
-			Type: "Server",
-			Params: client.ServerBuilderConfig{
-				ServerID: data.ServerConfig.ServerID.ValueString(),
-			},
+			Type:   "Server",
+			Params: serverBuilderConfigFromModel(ctx, data.ServerConfig),
 		}, nil
 	case "Aws":
 		if data.AwsConfig == nil {
@@ -544,11 +563,18 @@ func builderToModel(ctx context.Context, b *client.Builder, data *BuilderResourc
 			diags.AddError("Parse Error", fmt.Sprintf("Unable to decode URL builder config: %s", err))
 			return diags
 		}
+		passkey := types.StringValue(urlCfg.Passkey)
+		// Komodo 2.4 removed passkey and no longer returns it. Keep the
+		// configured value so the plan stays consistent.
+		if urlCfg.Passkey == "" && data.UrlConfig != nil &&
+			!data.UrlConfig.Passkey.IsNull() && !data.UrlConfig.Passkey.IsUnknown() {
+			passkey = data.UrlConfig.Passkey
+		}
 		data.UrlConfig = &UrlConfigModel{
 			Address:            types.StringValue(urlCfg.Address),
 			PeripheryPublicKey: types.StringValue(urlCfg.PeripheryPublicKey),
 			InsecureTls:        types.BoolValue(urlCfg.InsecureTls),
-			Passkey:            types.StringValue(urlCfg.Passkey),
+			Passkey:            passkey,
 		}
 		data.ServerConfig = nil
 		data.AwsConfig = nil
@@ -558,8 +584,15 @@ func builderToModel(ctx context.Context, b *client.Builder, data *BuilderResourc
 			diags.AddError("Parse Error", fmt.Sprintf("Unable to decode Server builder config: %s", err))
 			return diags
 		}
+		ids := serverCfg.ServerIDs
+		if ids == nil {
+			ids = []string{}
+		}
+		serverIDs, idDiags := types.ListValueFrom(ctx, types.StringType, ids)
+		diags.Append(idDiags...)
 		data.ServerConfig = &ServerConfigModel{
-			ServerID: types.StringValue(serverCfg.ServerID),
+			ServerID:  types.StringValue(serverCfg.ServerID),
+			ServerIDs: serverIDs,
 		}
 		data.UrlConfig = nil
 		data.AwsConfig = nil
@@ -597,4 +630,99 @@ func builderToModel(ctx context.Context, b *client.Builder, data *BuilderResourc
 	}
 
 	return diags
+}
+
+// serverBuilderConfigFromModel builds the Server builder params. A single
+// server is sent as server_id, which every Komodo 2.x accepts; several
+// servers are sent as server_ids, which needs Komodo 2.3 or later.
+func serverBuilderConfigFromModel(ctx context.Context, m *ServerConfigModel) client.ServerBuilderConfig {
+	var ids []string
+	if !m.ServerIDs.IsNull() && !m.ServerIDs.IsUnknown() {
+		m.ServerIDs.ElementsAs(ctx, &ids, false)
+	}
+	id := ""
+	if !m.ServerID.IsNull() && !m.ServerID.IsUnknown() {
+		id = m.ServerID.ValueString()
+	}
+	if len(ids) > 1 {
+		return client.ServerBuilderConfig{ServerIDs: ids}
+	}
+	if id == "" && len(ids) == 1 {
+		id = ids[0]
+	}
+	return client.ServerBuilderConfig{ServerID: id}
+}
+
+// builderServerIDFromList plans server_id when only server_ids is
+// configured: it is the first entry of server_ids. With neither configured,
+// the prior state is kept.
+type builderServerIDFromList struct{}
+
+func (builderServerIDFromList) Description(context.Context) string {
+	return "Derives server_id from the first entry of server_ids."
+}
+
+func (m builderServerIDFromList) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (builderServerIDFromList) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var ids types.List
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, req.Path.ParentPath().AtName("server_ids"), &ids)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if ids.IsNull() {
+		if !req.StateValue.IsNull() {
+			resp.PlanValue = req.StateValue
+		}
+		return
+	}
+	if ids.IsUnknown() {
+		return
+	}
+	var vals []string
+	resp.Diagnostics.Append(ids.ElementsAs(ctx, &vals, false)...)
+	if len(vals) > 0 {
+		resp.PlanValue = types.StringValue(vals[0])
+	}
+}
+
+// builderServerIDsFromID plans server_ids when only server_id is
+// configured: a list with just that server. With neither configured, the
+// prior state is kept.
+type builderServerIDsFromID struct{}
+
+func (builderServerIDsFromID) Description(context.Context) string {
+	return "Derives server_ids from server_id."
+}
+
+func (m builderServerIDsFromID) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (builderServerIDsFromID) PlanModifyList(ctx context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var id types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, req.Path.ParentPath().AtName("server_id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if id.IsNull() {
+		if !req.StateValue.IsNull() {
+			resp.PlanValue = req.StateValue
+		}
+		return
+	}
+	if id.IsUnknown() {
+		return
+	}
+	v, d := types.ListValueFrom(ctx, types.StringType, []string{id.ValueString()})
+	resp.Diagnostics.Append(d...)
+	resp.PlanValue = v
 }

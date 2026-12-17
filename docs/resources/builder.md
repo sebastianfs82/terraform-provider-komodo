@@ -78,7 +78,8 @@ Optional:
 
 Optional:
 
-- `server_id` (String) The ID of the Komodo server to use as the builder.
+- `server_id` (String) The ID of the Komodo server to use as the builder. Conflicts with `server_ids`; when `server_ids` is set, this is its first entry.
+- `server_ids` (List of String) The IDs of the Komodo servers to use as builders. Builds overflow to later servers as needed. Requires Komodo 2.3 or later. Conflicts with `server_id`; when `server_id` is set, this contains only that server.
 
 
 <a id="nestedblock--url_config"></a>
@@ -88,7 +89,7 @@ Optional:
 
 - `address` (String) The address of the Periphery agent.
 - `insecure_tls` (Boolean) Whether to skip TLS certificate validation for the Periphery connection.
-- `passkey` (String) Deprecated. Optional passkey for Periphery authentication.
+- `passkey` (String, Deprecated) Deprecated. Optional passkey for Periphery authentication. Komodo 2.4 removed passkey authentication and ignores this value.
 - `periphery_public_key` (String) An expected public key associated with the Periphery private key. If empty, the public key is not validated.
 
 ## Import
