@@ -1,4 +1,10 @@
-## 0.13.2 (Unreleased)
+## 0.13.2 (December 17, 2026)
+
+Fixes found by running the acceptance tests against Komodo Core 2.4.
+
+NOTES:
+
+* **`komodo_network` resource:** Destroying a `komodo_network` now deletes the Docker network on the server. To stop managing a network without deleting it, remove it from state with `terraform state rm` or a `removed` block instead.
 
 BUG FIXES:
 
