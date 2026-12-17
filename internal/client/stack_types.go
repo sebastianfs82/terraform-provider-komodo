@@ -15,35 +15,40 @@ type Stack struct {
 
 // StackConfig is the configuration for a Komodo stack.
 type StackConfig struct {
-	ServerID                 string        `json:"server_id"`
-	SwarmID                  string        `json:"swarm_id"`
-	Links                    []string      `json:"links"`
-	ProjectName              string        `json:"project_name"`
-	AutoPull                 bool          `json:"auto_pull"`
-	RunBuild                 bool          `json:"run_build"`
-	PollForUpdates           bool          `json:"poll_for_updates"`
-	AutoUpdate               bool          `json:"auto_update"`
-	AutoUpdateAllServices    bool          `json:"auto_update_all_services"`
-	AutoUpdateSkipServices   []string      `json:"auto_update_skip_services"`
-	DestroyBeforeDeploy      bool          `json:"destroy_before_deploy"`
-	LinkedRepo               string        `json:"linked_repo"`
-	GitProvider              string        `json:"git_provider"`
-	GitHttps                 bool          `json:"git_https"`
-	GitAccount               string        `json:"git_account"`
-	Repo                     string        `json:"repo"`
-	Branch                   string        `json:"branch"`
-	Commit                   string        `json:"commit"`
-	Reclone                  bool          `json:"reclone"`
-	WebhookEnabled           bool          `json:"webhook_enabled"`
-	WebhookSecret            string        `json:"webhook_secret"`
-	WebhookForceDeploy       bool          `json:"webhook_force_deploy"`
-	FilesOnHost              bool          `json:"files_on_host"`
-	RunDirectory             string        `json:"run_directory"`
-	FilePaths                []string      `json:"file_paths"`
-	EnvFilePath              string        `json:"env_file_path"`
-	Environment              string        `json:"environment"`
-	FileContents             string        `json:"file_contents"`
-	SendAlerts               bool          `json:"send_alerts"`
+	ServerID               string   `json:"server_id"`
+	SwarmID                string   `json:"swarm_id"`
+	Links                  []string `json:"links"`
+	ProjectName            string   `json:"project_name"`
+	AutoPull               bool     `json:"auto_pull"`
+	RunBuild               bool     `json:"run_build"`
+	PollForUpdates         bool     `json:"poll_for_updates"`
+	AutoUpdate             bool     `json:"auto_update"`
+	AutoUpdateAllServices  bool     `json:"auto_update_all_services"`
+	AutoUpdateSkipServices []string `json:"auto_update_skip_services"`
+	DestroyBeforeDeploy    bool     `json:"destroy_before_deploy"`
+	// ForceRecreate passes --force-recreate to docker compose up (Komodo 2.4).
+	ForceRecreate      bool     `json:"force_recreate"`
+	LinkedRepo         string   `json:"linked_repo"`
+	GitProvider        string   `json:"git_provider"`
+	GitHttps           bool     `json:"git_https"`
+	GitAccount         string   `json:"git_account"`
+	Repo               string   `json:"repo"`
+	Branch             string   `json:"branch"`
+	Commit             string   `json:"commit"`
+	Reclone            bool     `json:"reclone"`
+	WebhookEnabled     bool     `json:"webhook_enabled"`
+	WebhookSecret      string   `json:"webhook_secret"`
+	WebhookForceDeploy bool     `json:"webhook_force_deploy"`
+	FilesOnHost        bool     `json:"files_on_host"`
+	RunDirectory       string   `json:"run_directory"`
+	FilePaths          []string `json:"file_paths"`
+	EnvFilePath        string   `json:"env_file_path"`
+	Environment        string   `json:"environment"`
+	FileContents       string   `json:"file_contents"`
+	SendAlerts         bool     `json:"send_alerts"`
+	// SendUnhealthyAlerts sends StackUnhealthy alerts (Komodo 2.4). Komodo
+	// before 2.4 does not return it: nil.
+	SendUnhealthyAlerts      *bool         `json:"send_unhealthy_alerts,omitempty"`
 	RegistryProvider         string        `json:"registry_provider"`
 	RegistryAccount          string        `json:"registry_account"`
 	PreDeploy                SystemCommand `json:"pre_deploy"`

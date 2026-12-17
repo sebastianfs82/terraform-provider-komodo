@@ -46,6 +46,7 @@ resource "komodo_deployment" "from_build" {
 - `alerts_enabled` (Boolean) Whether to send ContainerStateChange alerts for this deployment.
 - `auto_update_enabled` (Boolean) Whether to automatically redeploy when a newer image is found. Implicitly enables `poll_updates_enabled`.
 - `container` (Attributes) Docker container runtime configuration. (see [below for nested schema](#nestedatt--container))
+- `custom_name` (String) The container (Container mode) or service (Swarm mode) name, if different from `name`. Empty uses `name`. Takes effect on the next deploy. Requires Komodo 2.3 or later.
 - `image` (Block, Optional) The image source for this deployment. (see [below for nested schema](#nestedblock--image))
 - `poll_updates_enabled` (Boolean) Whether to poll for image updates.
 - `secret_interpolation_enabled` (Boolean) Whether to interpolate secrets into deployment environment variables.
@@ -53,6 +54,7 @@ resource "komodo_deployment" "from_build" {
 - `swarm_id` (String) The Swarm to deploy on (Swarm mode). Overrides `server_id` when set.
 - `tags` (List of String) A list of tag IDs to attach to this resource. Use `komodo_tag.<name>.id` to reference tags.
 - `termination` (Attributes) Container termination behaviour. (see [below for nested schema](#nestedatt--termination))
+- `unhealthy_alerts_enabled` (Boolean) Whether to send ContainerUnhealthy alerts for this deployment, opened when the container is running but failing its healthcheck. Komodo defaults it to `true`. Requires Komodo 2.4 or later; older versions ignore it.
 
 ### Read-Only
 

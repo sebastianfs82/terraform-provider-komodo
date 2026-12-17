@@ -32,6 +32,8 @@ type ApiKeyDataSourceModel struct {
 	ServiceUserID types.String `tfsdk:"service_user_id"`
 	CreatedAt     types.String `tfsdk:"created_at"`
 	ExpiresAt     types.String `tfsdk:"expires_at"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	CidrWhitelist types.List   `tfsdk:"cidr_whitelist"`
 }
 
 func (d *ApiKeyDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -67,6 +69,15 @@ func (d *ApiKeyDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 			"expires_at": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Expiration time in RFC3339 format. Empty string means no expiration.",
+			},
+			"enabled": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: "Whether the API key authenticates requests. Null before Komodo 2.4.",
+			},
+			"cidr_whitelist": schema.ListAttribute{
+				Computed:            true,
+				ElementType:         types.StringType,
+				MarkdownDescription: "CIDR ranges or IP addresses the key is accepted from. Empty accepts all addresses.",
 			},
 		},
 	}
@@ -149,6 +160,14 @@ func (d *ApiKeyDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	data.UserID = types.StringValue(apiKey.UserID)
 	data.CreatedAt = types.StringValue(msToRFC3339(apiKey.CreatedAt))
 	data.ExpiresAt = types.StringValue(msToRFC3339(apiKey.Expires))
+	data.Enabled = optionalBoolFromAPI(apiKey.Enabled)
+	whitelist := apiKey.CidrWhitelist
+	if whitelist == nil {
+		whitelist = []string{}
+	}
+	cidrWhitelist, diags := types.ListValueFrom(ctx, types.StringType, whitelist)
+	resp.Diagnostics.Append(diags...)
+	data.CidrWhitelist = cidrWhitelist
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

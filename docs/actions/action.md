@@ -3,12 +3,12 @@
 page_title: "komodo_action Action - Komodo"
 subcategory: "Actions"
 description: |-
-  Invokes any action that belongs to a Komodo action resource. Set action to select the operation: run.
+  Invokes any action that belongs to a Komodo action resource. Set action to select the operation: run or cancel.
 ---
 
 # komodo_action (Action)
 
-Invokes any action that belongs to a Komodo action resource. Set `action` to select the operation: `run`.
+Invokes any action that belongs to a Komodo action resource. Set `action` to select the operation: `run` or `cancel`.
 
 ## Example Usage
 
@@ -42,5 +42,5 @@ action "komodo_action" "run" {
 
 ### Required
 
-- `action` (String) The action operation to perform. Valid values: `run`.
+- `action` (String) The action operation to perform. Valid values: `run`, `cancel` (cancels the running action; Komodo 2.3 or later).
 - `id` (String) The ID of the target action.

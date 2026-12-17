@@ -81,11 +81,13 @@ type DeploymentResourceModel struct {
 	Tags                           types.List                  `tfsdk:"tags"`
 	SwarmID                        types.String                `tfsdk:"swarm_id"`
 	ServerID                       types.String                `tfsdk:"server_id"`
+	CustomName                     types.String                `tfsdk:"custom_name"`
 	Image                          *DeploymentImageModel       `tfsdk:"image"`
 	SkipSecretInterpolationEnabled types.Bool                  `tfsdk:"secret_interpolation_enabled"`
 	PollForUpdatesEnabled          types.Bool                  `tfsdk:"poll_updates_enabled"`
 	AutoUpdateEnabled              types.Bool                  `tfsdk:"auto_update_enabled"`
 	SendAlertsEnabled              types.Bool                  `tfsdk:"alerts_enabled"`
+	UnhealthyAlertsEnabled         types.Bool                  `tfsdk:"unhealthy_alerts_enabled"`
 	Container                      *DeploymentContainerModel   `tfsdk:"container"`
 	Termination                    *DeploymentTerminationModel `tfsdk:"termination"`
 }
@@ -134,6 +136,13 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"custom_name": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString(""),
+				MarkdownDescription: "The container (Container mode) or service (Swarm mode) name, if different from `name`. " +
+					"Empty uses `name`. Takes effect on the next deploy. Requires Komodo 2.3 or later.",
+			},
 			"secret_interpolation_enabled": schema.BoolAttribute{
 				Optional:            true,
 				Computed:            true,
@@ -162,6 +171,15 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Optional:            true,
 				Computed:            true,
 				MarkdownDescription: "Whether to send ContainerStateChange alerts for this deployment.",
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"unhealthy_alerts_enabled": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Whether to send ContainerUnhealthy alerts for this deployment, opened when the container is " +
+					"running but failing its healthcheck. Komodo defaults it to `true`. Requires Komodo 2.4 or later; older versions ignore it.",
 				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.UseStateForUnknown(),
 				},
@@ -609,6 +627,10 @@ func partialDeploymentConfigFromModel(ctx context.Context, c *client.Client, dat
 		v := data.ServerID.ValueString()
 		cfg.ServerID = &v
 	}
+	if !data.CustomName.IsNull() && !data.CustomName.IsUnknown() {
+		v := data.CustomName.ValueString()
+		cfg.CustomName = &v
+	}
 	if data.Image != nil {
 		img := imageModelToClient(data.Image)
 		cfg.Image = &img
@@ -645,6 +667,10 @@ func partialDeploymentConfigFromModel(ctx context.Context, c *client.Client, dat
 	if !data.SendAlertsEnabled.IsNull() && !data.SendAlertsEnabled.IsUnknown() {
 		v := data.SendAlertsEnabled.ValueBool()
 		cfg.SendAlerts = &v
+	}
+	if !data.UnhealthyAlertsEnabled.IsNull() && !data.UnhealthyAlertsEnabled.IsUnknown() {
+		v := data.UnhealthyAlertsEnabled.ValueBool()
+		cfg.SendUnhealthyAlerts = &v
 	}
 	if data.Container != nil {
 		c := data.Container
@@ -770,6 +796,7 @@ func deploymentToModel(ctx context.Context, c *client.Client, d *client.Deployme
 	data.Tags = tags
 	data.SwarmID = types.StringValue(d.Config.SwarmID)
 	data.ServerID = types.StringValue(d.Config.ServerID)
+	data.CustomName = types.StringValue(d.Config.CustomName)
 
 	// image block: populate from the API response.
 	// The API stores and returns the registry account as a username; resolve it back to an ID for state.
@@ -828,6 +855,7 @@ func deploymentToModel(ctx context.Context, c *client.Client, d *client.Deployme
 	data.PollForUpdatesEnabled = types.BoolValue(d.Config.PollForUpdates)
 	data.AutoUpdateEnabled = types.BoolValue(d.Config.AutoUpdate)
 	data.SendAlertsEnabled = types.BoolValue(d.Config.SendAlerts)
+	data.UnhealthyAlertsEnabled = unhealthyAlertsFromAPI(d.Config.SendUnhealthyAlerts, data.UnhealthyAlertsEnabled)
 
 	extraArgs, _ := types.ListValueFrom(ctx, types.StringType, d.Config.ExtraArguments)
 	var labelList types.List

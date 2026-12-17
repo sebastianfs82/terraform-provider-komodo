@@ -38,6 +38,7 @@ data "komodo_deployments" "on_server" {
 
 Read-Only:
 
+- `custom_name` (String) The configured container or service name, if different from `name`. Empty uses `name`.
 - `id` (String) The deployment identifier (ObjectId).
 - `image` (String) The container image.
 - `name` (String) The name of the deployment.

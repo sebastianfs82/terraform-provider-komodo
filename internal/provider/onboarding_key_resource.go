@@ -57,7 +57,7 @@ func (r *OnboardingKeyResource) Metadata(ctx context.Context, req resource.Metad
 
 func (r *OnboardingKeyResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a Komodo onboarding key used to onboard new servers.",
+		MarkdownDescription: "Manages a Komodo onboarding key used to onboard new servers.\n\n~> **Note:** Komodo 2.4 creates onboarding keys with a post-quantum key. Servers onboarded with such a key need Periphery 2.4 or later; upgrade Periphery before you onboard servers with a key created on Komodo 2.4.",
 
 		Attributes: map[string]schema.Attribute{
 			"public_key": schema.StringAttribute{

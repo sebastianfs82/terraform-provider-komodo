@@ -3,12 +3,12 @@
 page_title: "komodo_procedure Action - Komodo"
 subcategory: "Procedures"
 description: |-
-  Invokes any action that belongs to a Komodo procedure resource. Set action to select the operation: run.
+  Invokes any action that belongs to a Komodo procedure resource. Set action to select the operation: run or cancel.
 ---
 
 # komodo_procedure (Action)
 
-Invokes any action that belongs to a Komodo procedure resource. Set `action` to select the operation: `run`.
+Invokes any action that belongs to a Komodo procedure resource. Set `action` to select the operation: `run` or `cancel`.
 
 ## Example Usage
 
@@ -42,5 +42,5 @@ action "komodo_procedure" "run" {
 
 ### Required
 
-- `action` (String) The procedure operation to perform. Valid values: `run`.
+- `action` (String) The procedure operation to perform. Valid values: `run`, `cancel` (cancels the running procedure; Komodo 2.3 or later).
 - `id` (String) The ID of the target procedure.

@@ -259,12 +259,28 @@ type ApiKey struct {
 	Name      string `json:"name"`
 	CreatedAt int64  `json:"created_at"`
 	Expires   int64  `json:"expires"`
+	// Enabled is whether the key authenticates requests (Komodo 2.4).
+	// Komodo before 2.4 does not return it: nil.
+	Enabled *bool `json:"enabled,omitempty"`
+	// CidrWhitelist lists the CIDR ranges or IP addresses the key is accepted
+	// from (Komodo 2.4). Empty allows all.
+	CidrWhitelist []string `json:"cidr_whitelist,omitempty"`
 }
 
 // CreateApiKeyRequest represents the request to create an API key.
 type CreateApiKeyRequest struct {
-	Name    string `json:"name"`
-	Expires int64  `json:"expires"`
+	Name          string   `json:"name"`
+	Expires       int64    `json:"expires"`
+	CidrWhitelist []string `json:"cidr_whitelist,omitempty"`
+}
+
+// UpdateApiKeyRequest changes an API key in place (Komodo 2.4). Only the
+// fields that are set change.
+type UpdateApiKeyRequest struct {
+	Key           string    `json:"key"`
+	Name          *string   `json:"name,omitempty"`
+	Enabled       *bool     `json:"enabled,omitempty"`
+	CidrWhitelist *[]string `json:"cidr_whitelist,omitempty"`
 }
 
 // DeleteApiKeyRequest represents the request to delete an API key.
@@ -274,9 +290,10 @@ type DeleteApiKeyRequest struct {
 
 // CreateApiKeyForServiceUserRequest represents the request to create an API key for a service user.
 type CreateApiKeyForServiceUserRequest struct {
-	UserID  string `json:"user_id"`
-	Name    string `json:"name"`
-	Expires int64  `json:"expires"`
+	UserID        string   `json:"user_id"`
+	Name          string   `json:"name"`
+	Expires       int64    `json:"expires"`
+	CidrWhitelist []string `json:"cidr_whitelist,omitempty"`
 }
 
 // DeleteApiKeyForServiceUserRequest represents the request to delete an API key for a service user.
@@ -527,6 +544,30 @@ func (c *Client) CreateApiKey(ctx context.Context, req CreateApiKeyRequest) (*Ap
 		}
 	}
 
+	return &key, nil
+}
+
+// UpdateApiKey renames, enables or disables an API key, or changes its CIDR
+// whitelist (Komodo 2.4 or later). It works for the user's own keys and,
+// for an admin, for service users' keys.
+func (c *Client) UpdateApiKey(ctx context.Context, req UpdateApiKeyRequest) (*ApiKey, error) {
+	payload := map[string]interface{}{
+		"type":   "UpdateApiKey",
+		"params": req,
+	}
+	resp, err := c.doRequest(ctx, "/write", payload)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
+	}
+	var key ApiKey
+	if err := json.NewDecoder(resp.Body).Decode(&key); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
 	return &key, nil
 }
 

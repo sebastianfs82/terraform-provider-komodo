@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -44,6 +47,8 @@ type ApiKeyResourceModel struct {
 	ServiceUserID types.String `tfsdk:"service_user_id"`
 	CreatedAt     types.String `tfsdk:"created_at"`
 	ExpiresAt     types.String `tfsdk:"expires_at"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	CidrWhitelist types.List   `tfsdk:"cidr_whitelist"`
 }
 
 func (r *ApiKeyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -114,6 +119,23 @@ func (r *ApiKeyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
+			"enabled": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(true),
+				MarkdownDescription: "Whether the API key authenticates requests. A disabled key keeps its secret and is refused like an " +
+					"unknown key until it is enabled again. Changing it updates the key in place. Requires Komodo 2.4 or later. " +
+					"When the provider logs in with a username and password, Komodo only accepts enabling a key within " +
+					"`reauthentication_window_seconds` of the login, which a Terraform run normally is.",
+			},
+			"cidr_whitelist": schema.ListAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Default:     listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
+				MarkdownDescription: "CIDR ranges (e.g. `10.0.0.0/8`) or IP addresses that requests using the key are accepted from. " +
+					"Empty (the default) accepts all addresses. Changing it updates the key in place. Requires Komodo 2.4 or later.",
+			},
 		},
 	}
 }
@@ -180,16 +202,24 @@ func (r *ApiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
+	cidrWhitelist := make([]string, 0)
+	resp.Diagnostics.Append(data.CidrWhitelist.ElementsAs(ctx, &cidrWhitelist, false)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	if !data.ServiceUserID.IsNull() && !data.ServiceUserID.IsUnknown() && data.ServiceUserID.ValueString() != "" {
 		key, err = r.client.CreateApiKeyForServiceUser(ctx, client.CreateApiKeyForServiceUserRequest{
-			UserID:  data.ServiceUserID.ValueString(),
-			Name:    data.Name.ValueString(),
-			Expires: expiresMs,
+			UserID:        data.ServiceUserID.ValueString(),
+			Name:          data.Name.ValueString(),
+			Expires:       expiresMs,
+			CidrWhitelist: cidrWhitelist,
 		})
 	} else {
 		key, err = r.client.CreateApiKey(ctx, client.CreateApiKeyRequest{
-			Name:    data.Name.ValueString(),
-			Expires: expiresMs,
+			Name:          data.Name.ValueString(),
+			Expires:       expiresMs,
+			CidrWhitelist: cidrWhitelist,
 		})
 	}
 	if err != nil {
@@ -204,6 +234,18 @@ func (r *ApiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 	data.Name = types.StringValue(key.Name)
 	data.CreatedAt = types.StringValue(msToRFC3339(key.CreatedAt))
 	data.ExpiresAt = types.StringValue(msToRFC3339(key.Expires))
+
+	// Komodo creates keys enabled: disable it afterwards if asked to.
+	if !data.Enabled.ValueBool() {
+		disabled := false
+		if _, err := r.client.UpdateApiKey(ctx, client.UpdateApiKeyRequest{Key: key.Key, Enabled: &disabled}); err != nil {
+			// Keep the key in state so that it is not left behind.
+			data.Enabled = types.BoolValue(true)
+			resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Created API key %q but unable to disable it, got error: %s", key.Key, err))
+			return
+		}
+	}
 
 	tflog.Trace(ctx, "Created API key resource")
 
@@ -247,19 +289,68 @@ func (r *ApiKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 	data.Name = types.StringValue(key.Name)
 	data.CreatedAt = types.StringValue(msToRFC3339(key.CreatedAt))
 	data.ExpiresAt = types.StringValue(msToRFC3339(key.Expires))
+	apiKeyAccessToModel(ctx, key, &data)
 	// Secret is only returned on creation; preserve the existing state value.
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *ApiKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	// All mutable attributes have RequiresReplace, so Update is never called.
-	var data ApiKeyResourceModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	// Only enabled and cidr_whitelist change in place; every other
+	// configurable attribute requires replacement.
+	var plan, state ApiKeyResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	update := client.UpdateApiKeyRequest{Key: state.Key.ValueString()}
+	changed := false
+	if !plan.Enabled.Equal(state.Enabled) {
+		v := plan.Enabled.ValueBool()
+		update.Enabled = &v
+		changed = true
+	}
+	if !plan.CidrWhitelist.Equal(state.CidrWhitelist) {
+		whitelist := make([]string, 0)
+		resp.Diagnostics.Append(plan.CidrWhitelist.ElementsAs(ctx, &whitelist, false)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		update.CidrWhitelist = &whitelist
+		changed = true
+	}
+
+	if changed {
+		tflog.Debug(ctx, "Updating API key", map[string]interface{}{"key": update.Key})
+		key, err := r.client.UpdateApiKey(ctx, update)
+		if err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update API key, got error: %s", err))
+			return
+		}
+		apiKeyAccessToModel(ctx, key, &plan)
+	}
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// apiKeyAccessToModel sets enabled and cidr_whitelist from Komodo's response.
+// Komodo before 2.4 does not return enabled: keep the prior value.
+func apiKeyAccessToModel(ctx context.Context, key *client.ApiKey, data *ApiKeyResourceModel) {
+	if key.Enabled != nil {
+		data.Enabled = types.BoolValue(*key.Enabled)
+	} else if data.Enabled.IsNull() || data.Enabled.IsUnknown() {
+		data.Enabled = types.BoolValue(true)
+	}
+	whitelist := key.CidrWhitelist
+	if whitelist == nil {
+		whitelist = []string{}
+	}
+	data.CidrWhitelist, _ = types.ListValueFrom(ctx, types.StringType, whitelist)
 }
 
 func (r *ApiKeyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

@@ -36,7 +36,7 @@ func (a *BuildAction) Metadata(_ context.Context, req action.MetadataRequest, re
 func (a *BuildAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo build resource. " +
-			"Set `action` to select the operation: `run`.",
+			"Set `action` to select the operation: `run` or `cancel`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:            true,
@@ -44,7 +44,7 @@ func (a *BuildAction) Schema(_ context.Context, _ action.SchemaRequest, resp *ac
 			},
 			"action": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The build operation to perform. Valid values: `run`.",
+				MarkdownDescription: "The build operation to perform. Valid values: `run`, `cancel` (cancels the running build; Komodo 2.3 or later).",
 			},
 		},
 	}
@@ -73,9 +73,13 @@ func (a *BuildAction) Invoke(ctx context.Context, req action.InvokeRequest, resp
 		if err := a.client.RunBuild(ctx, client.RunBuildRequest{Build: buildID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to run build, got error: %s", err))
 		}
+	case "cancel":
+		if err := a.client.CancelBuild(ctx, client.CancelBuildRequest{Build: buildID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel build, got error: %s", err))
+		}
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown build action %q. Valid values are: run.", act),
+			fmt.Sprintf("Unknown build action %q. Valid values are: run, cancel.", act),
 		)
 	}
 }

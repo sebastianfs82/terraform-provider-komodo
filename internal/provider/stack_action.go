@@ -61,7 +61,7 @@ func (a *StackAction) Metadata(_ context.Context, req action.MetadataRequest, re
 func (a *StackAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo stack resource. " +
-			"Set `action` to select the operation: `deploy`, `deploy_if_changed`, `destroy`, " +
+			"Set `action` to select the operation: `deploy`, `deploy_if_changed`, `cancel`, `destroy`, " +
 			"`pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, or `stop`.",
 		Attributes: map[string]schema.Attribute{
 			// ── required ──────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ func (a *StackAction) Schema(_ context.Context, _ action.SchemaRequest, resp *ac
 			"action": schema.StringAttribute{
 				Required: true,
 				MarkdownDescription: "The stack operation to perform. Valid values: `deploy`, `deploy_if_changed`, " +
-					"`destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, `stop`.",
+					"`cancel` (cancels the running deploy; Komodo and Periphery 2.4 or later), `destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, `stop`.",
 			},
 
 			// ── shared optional ───────────────────────────────────────────────
@@ -174,6 +174,10 @@ func (a *StackAction) Invoke(ctx context.Context, req action.InvokeRequest, resp
 		a.invokeDeploy(ctx, stackID, data, resp)
 	case "deploy_if_changed":
 		a.invokeDeployIfChanged(ctx, stackID, data, resp)
+	case "cancel":
+		if err := a.client.CancelStackDeploy(ctx, client.CancelStackDeployRequest{Stack: stackID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel stack deploy, got error: %s", err))
+		}
 	case "destroy":
 		a.invokeDestroy(ctx, stackID, data, resp)
 	case "pause":
@@ -192,7 +196,7 @@ func (a *StackAction) Invoke(ctx context.Context, req action.InvokeRequest, resp
 		a.invokeStop(ctx, stackID, data, resp)
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown stack action %q. Valid values are: deploy, deploy_if_changed, destroy, pause, unpause, pull, restart, run_service, start, stop.", act),
+			fmt.Sprintf("Unknown stack action %q. Valid values are: deploy, deploy_if_changed, cancel, destroy, pause, unpause, pull, restart, run_service, start, stop.", act),
 		)
 	}
 }

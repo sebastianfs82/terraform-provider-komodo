@@ -3,12 +3,12 @@
 page_title: "komodo_deployment Action - Komodo"
 subcategory: "Deployments"
 description: |-
-  Invokes any action that belongs to a Komodo deployment resource. Set action to select the operation: deploy, destroy, pause, unpause, pull, restart, start, or stop.
+  Invokes any action that belongs to a Komodo deployment resource. Set action to select the operation: deploy, cancel, destroy, pause, unpause, pull, restart, start, or stop.
 ---
 
 # komodo_deployment (Action)
 
-Invokes any action that belongs to a Komodo deployment resource. Set `action` to select the operation: `deploy`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, or `stop`.
+Invokes any action that belongs to a Komodo deployment resource. Set `action` to select the operation: `deploy`, `cancel`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, or `stop`.
 
 ## Example Usage
 
@@ -70,7 +70,7 @@ action "komodo_deployment" "destroy" {
 
 ### Required
 
-- `action` (String) The deployment operation to perform. Valid values: `deploy`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, `stop`.
+- `action` (String) The deployment operation to perform. Valid values: `deploy`, `cancel` (cancels the running deploy; Komodo and Periphery 2.4 or later), `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, `stop`.
 - `id` (String) The ID of the target deployment.
 
 ### Optional

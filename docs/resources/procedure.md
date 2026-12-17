@@ -288,6 +288,45 @@ execution {
 }
 ```
 
+### Batch Executions
+
+Batch executions run one operation on every resource that matches `pattern`, in parallel. `pattern` takes names, IDs, wildcards such as `app-*` and regular expressions, several separated by commas or new lines. `tags` (Komodo 2.3 or later) keeps only the matches that have all of the given tags, by name; with `pattern = "*"` it selects resources by tag alone. Pass `tags` with `jsonencode()`, because Komodo expects a list.
+
+| Type | Description | Required | Optional |
+|------|-------------|----------|---------|
+| `BatchDeploy` | Deploys every matching deployment. | `pattern` | `tags` |
+| `BatchDestroyDeployment` | Destroys every matching deployment. | `pattern` | `tags` |
+| `BatchDeployStack` | Deploys every matching stack. | `pattern` | `tags` |
+| `BatchDeployStackIfChanged` | Deploys every matching stack whose contents have changed. | `pattern` | `tags` |
+| `BatchDestroyStack` | Destroys every matching stack. | `pattern` | `tags` |
+| `BatchPullStack` | Pulls the images of every matching stack. | `pattern` | `tags` |
+| `BatchRunBuild` | Runs every matching build. | `pattern` | `tags` |
+| `BatchBuildRepo` | Builds every matching repo. | `pattern` | `tags` |
+| `BatchCloneRepo` | Clones every matching repo. | `pattern` | `tags` |
+| `BatchPullRepo` | Pulls every matching repo. | `pattern` | `tags` |
+| `BatchRunAction` | Runs every matching action. | `pattern` | `tags` |
+| `BatchRunProcedure` | Runs every matching procedure. | `pattern` | `tags` |
+
+```terraform
+# Deploy every stack tagged "production", whatever its name
+execution {
+  type = "BatchDeployStack"
+  parameters = {
+    pattern = "*"
+    tags    = jsonencode(["production"])
+  }
+}
+
+# Pull the images of the app-* stacks that are also tagged "auto-update"
+execution {
+  type = "BatchPullStack"
+  parameters = {
+    pattern = "app-*"
+    tags    = jsonencode(["auto-update"])
+  }
+}
+```
+
 ## Import
 
 Import is supported using the following syntax:

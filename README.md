@@ -294,15 +294,15 @@ Each action resource accepts a required `action` attribute to select the operati
 
 | Action | Operations (`action` value) |
 | -------- | ------------- |
-| [`komodo_action`](docs/actions/action.md) | `run` |
+| [`komodo_action`](docs/actions/action.md) | `run`, `cancel` |
 | [`komodo_alerter`](docs/actions/alerter.md) | `test` |
-| [`komodo_build`](docs/actions/build.md) | `run` |
-| [`komodo_deployment`](docs/actions/deployment.md) | `deploy`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, `stop` |
-| [`komodo_procedure`](docs/actions/procedure.md) | `run` |
-| [`komodo_repo`](docs/actions/repo.md) | `build`, `clone`, `pull` |
+| [`komodo_build`](docs/actions/build.md) | `run`, `cancel` |
+| [`komodo_deployment`](docs/actions/deployment.md) | `deploy`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, `stop`, `cancel` |
+| [`komodo_procedure`](docs/actions/procedure.md) | `run`, `cancel` |
+| [`komodo_repo`](docs/actions/repo.md) | `build`, `cancel_build`, `clone`, `pull` |
 | [`komodo_resource_sync`](docs/actions/resource_sync.md) | `run` |
 | [`komodo_server`](docs/actions/server.md) | `prune_buildx`, `prune_containers`, `prune_builders`, `prune_images`, `prune_networks`, `prune_system`, `prune_volumes` |
-| [`komodo_stack`](docs/actions/stack.md) | `deploy`, `deploy_if_changed`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, `stop` |
+| [`komodo_stack`](docs/actions/stack.md) | `deploy`, `deploy_if_changed`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, `stop`, `cancel` |
 
 ## Developing the Provider
 

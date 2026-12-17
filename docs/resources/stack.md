@@ -75,6 +75,7 @@ resource "komodo_stack" "from_git" {
 - `destroy_mode_enabled` (Boolean) Whether to run `docker compose down` before `compose up`.
 - `environment` (Block, Optional) Environment variable configuration written to an env file before deploying. (see [below for nested schema](#nestedblock--environment))
 - `extra_arguments` (List of String) Extra arguments appended to `docker compose up -d` (Compose) or `docker stack deploy` (Swarm).
+- `force_recreate_enabled` (Boolean) Whether to pass `--force-recreate` to `docker compose up`, recreating the containers even when the compose config and images are unchanged, for example to pick up a changed bind-mounted config file. Unlike `destroy_mode_enabled`, the project network and anonymous volumes are kept and services are recreated one at a time. In Swarm mode, every service is restarted with `docker service update --force` after `docker stack deploy`. Requires Komodo 2.4 or later; older versions ignore it.
 - `ignore_services` (List of String) Services to ignore when checking stack health status (e.g. init containers).
 - `links` (List of String) Quick links displayed in the Komodo UI for this stack.
 - `poll_updates_enabled` (Boolean) Whether to poll for image updates.
@@ -86,6 +87,7 @@ resource "komodo_stack" "from_git" {
 - `source` (Block, Optional) Git source configuration for repo-based stacks. (see [below for nested schema](#nestedblock--source))
 - `swarm_id` (String) The ID of the swarm to deploy the stack on (Swarm mode). Overrides `server_id`.
 - `tags` (List of String) A list of tag IDs to attach to this resource. Use `komodo_tag.<name>.id` to reference tags.
+- `unhealthy_alerts_enabled` (Boolean) Whether to send `StackUnhealthy` alerts for this stack, opened when a service is running but failing its healthcheck. Requires Komodo 2.4 or later; older versions ignore it.
 - `webhook` (Block, Optional) Webhook configuration for the stack. (see [below for nested schema](#nestedblock--webhook))
 - `wrapper` (Block, Optional) Compose command wrapper configuration for secrets management or custom tooling. (see [below for nested schema](#nestedblock--wrapper))
 

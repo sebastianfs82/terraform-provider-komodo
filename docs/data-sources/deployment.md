@@ -31,12 +31,14 @@ data "komodo_deployment" "example" {
 - `alerts_enabled` (Boolean) Whether ContainerStateChange alerts are sent.
 - `auto_update_enabled` (Boolean) Whether the deployment auto-updates when a newer image is found.
 - `container` (Attributes) Docker container runtime configuration. (see [below for nested schema](#nestedatt--container))
+- `custom_name` (String) The configured container or service name, if different from `name`. Empty uses `name`.
 - `image` (Attributes) The image source for this deployment. (see [below for nested schema](#nestedatt--image))
 - `poll_updates_enabled` (Boolean) Whether image updates are polled for.
 - `secret_interpolation_enabled` (Boolean) Whether secrets are interpolated into deployment environment variables.
 - `server_id` (String) The Server ID the deployment runs on (Container mode).
 - `swarm_id` (String) The Swarm ID the deployment runs on (Swarm mode).
 - `termination` (Attributes) Container termination behaviour. (see [below for nested schema](#nestedatt--termination))
+- `unhealthy_alerts_enabled` (Boolean) Whether ContainerUnhealthy alerts are sent. Null before Komodo 2.4.
 
 <a id="nestedatt--container"></a>
 ### Nested Schema for `container`

@@ -502,16 +502,7 @@ func procedureToModel(proc *client.Procedure, data *ProcedureResourceModel) {
 					}
 				} else {
 					// No existing state (import or newly added stage) — read all params from API.
-					var apiParams map[string]interface{}
-					if err := json.Unmarshal(e.Execution.Params, &apiParams); err == nil && len(apiParams) > 0 {
-						elems := make(map[string]attr.Value, len(apiParams))
-						for k, v := range apiParams {
-							elems[k] = types.StringValue(procedureParamFromAPI(v))
-						}
-						parameters, _ = types.MapValue(types.StringType, elems)
-					} else {
-						parameters = types.MapNull(types.StringType)
-					}
+					parameters = procedureParamsFromAPI(e.Execution.Params)
 				}
 				execs[j] = ProcedureExecutionModel{
 					Enabled:    types.BoolValue(e.Enabled),
@@ -569,6 +560,30 @@ func procedureParamToAPI(raw string) interface{} {
 		}
 	}
 	return raw
+}
+
+// procedureParamsFromAPI builds the parameters map of an execution that has no
+// prior state, such as on import. Parameters that are null are left out:
+// Komodo returns its optional fields as null when they are unset (Komodo 2.4
+// added force_recreate, auto_pull and destroy_before_deploy to the stack
+// executions, for example), and they are not part of the configuration.
+func procedureParamsFromAPI(raw json.RawMessage) types.Map {
+	var apiParams map[string]interface{}
+	if err := json.Unmarshal(raw, &apiParams); err != nil {
+		return types.MapNull(types.StringType)
+	}
+	elems := make(map[string]attr.Value, len(apiParams))
+	for k, v := range apiParams {
+		if v == nil {
+			continue
+		}
+		elems[k] = types.StringValue(procedureParamFromAPI(v))
+	}
+	if len(elems) == 0 {
+		return types.MapNull(types.StringType)
+	}
+	m, _ := types.MapValue(types.StringType, elems)
+	return m
 }
 
 // procedureParamFromAPI converts a parameter value returned by the API back

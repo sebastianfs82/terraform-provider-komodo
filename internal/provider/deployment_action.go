@@ -61,7 +61,7 @@ func (a *DeploymentAction) Metadata(_ context.Context, req action.MetadataReques
 func (a *DeploymentAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo deployment resource. " +
-			"Set `action` to select the operation: `deploy`, `destroy`, `pause`, `unpause`, " +
+			"Set `action` to select the operation: `deploy`, `cancel`, `destroy`, `pause`, `unpause`, " +
 			"`pull`, `restart`, `start`, or `stop`.",
 		Attributes: map[string]schema.Attribute{
 			// ── required ──────────────────────────────────────────────────────
@@ -71,7 +71,8 @@ func (a *DeploymentAction) Schema(_ context.Context, _ action.SchemaRequest, res
 			},
 			"action": schema.StringAttribute{
 				Required: true,
-				MarkdownDescription: "The deployment operation to perform. Valid values: `deploy`, `destroy`, " +
+				MarkdownDescription: "The deployment operation to perform. Valid values: `deploy`, " +
+					"`cancel` (cancels the running deploy; Komodo and Periphery 2.4 or later), `destroy`, " +
 					"`pause`, `unpause`, `pull`, `restart`, `start`, `stop`.",
 			},
 
@@ -129,6 +130,10 @@ func (a *DeploymentAction) Invoke(ctx context.Context, req action.InvokeRequest,
 		if err := a.client.Deploy(ctx, execReq); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to deploy deployment, got error: %s", err))
 		}
+	case "cancel":
+		if err := a.client.CancelDeploy(ctx, client.CancelDeployRequest{Deployment: depID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel deploy, got error: %s", err))
+		}
 	case "start":
 		if err := a.client.StartDeployment(ctx, client.StartDeploymentRequest{Deployment: depID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to start deployment, got error: %s", err))
@@ -175,7 +180,7 @@ func (a *DeploymentAction) Invoke(ctx context.Context, req action.InvokeRequest,
 		}
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown deployment action %q. Valid values are: deploy, destroy, pause, unpause, pull, restart, start, stop.", act),
+			fmt.Sprintf("Unknown deployment action %q. Valid values are: deploy, cancel, destroy, pause, unpause, pull, restart, start, stop.", act),
 		)
 	}
 }

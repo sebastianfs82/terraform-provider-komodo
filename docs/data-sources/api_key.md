@@ -39,6 +39,8 @@ data "komodo_api_key" "svc_key" {
 
 ### Read-Only
 
+- `cidr_whitelist` (List of String) CIDR ranges or IP addresses the key is accepted from. Empty accepts all addresses.
 - `created_at` (String) Creation time in RFC3339 format.
+- `enabled` (Boolean) Whether the API key authenticates requests. Null before Komodo 2.4.
 - `expires_at` (String) Expiration time in RFC3339 format. Empty string means no expiration.
 - `user_id` (String) The ID of the user who owns this key.

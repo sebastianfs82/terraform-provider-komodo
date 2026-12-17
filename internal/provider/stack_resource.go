@@ -94,9 +94,11 @@ type StackResourceModel struct {
 	AutoPullEnabled    types.Bool            `tfsdk:"auto_pull_enabled"`
 	Build              *BuildConfigModel     `tfsdk:"build"`
 	DestroyEnforced    types.Bool            `tfsdk:"destroy_mode_enabled"`
+	ForceRecreate      types.Bool            `tfsdk:"force_recreate_enabled"`
 	AutoUpdate         *StackAutoUpdateModel `tfsdk:"auto_update"`
 	PollUpdatesEnabled types.Bool            `tfsdk:"poll_updates_enabled"`
 	AlertsEnabled      types.Bool            `tfsdk:"alerts_enabled"`
+	UnhealthyAlerts    types.Bool            `tfsdk:"unhealthy_alerts_enabled"`
 
 	// Webhook
 	Webhook *StackWebhookModel `tfsdk:"webhook"`
@@ -188,6 +190,16 @@ func (r *StackResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Default:             booldefault.StaticBool(false),
 				MarkdownDescription: "Whether to run `docker compose down` before `compose up`.",
 			},
+			"force_recreate_enabled": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(false),
+				MarkdownDescription: "Whether to pass `--force-recreate` to `docker compose up`, recreating the containers even when the " +
+					"compose config and images are unchanged, for example to pick up a changed bind-mounted config file. Unlike " +
+					"`destroy_mode_enabled`, the project network and anonymous volumes are kept and services are recreated one at a time. " +
+					"In Swarm mode, every service is restarted with `docker service update --force` after `docker stack deploy`. " +
+					"Requires Komodo 2.4 or later; older versions ignore it.",
+			},
 			"poll_updates_enabled": schema.BoolAttribute{
 				Optional:            true,
 				Computed:            true,
@@ -199,6 +211,13 @@ func (r *StackResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Computed:            true,
 				Default:             booldefault.StaticBool(true),
 				MarkdownDescription: "Whether to send stack-state-change alerts for this stack.",
+			},
+			"unhealthy_alerts_enabled": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(true),
+				MarkdownDescription: "Whether to send `StackUnhealthy` alerts for this stack, opened when a service is running but failing its " +
+					"healthcheck. Requires Komodo 2.4 or later; older versions ignore it.",
 			},
 			"extra_arguments": schema.ListAttribute{
 				Optional:            true,
@@ -766,6 +785,7 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 			return false
 		}(),
 		DestroyBeforeDeploy:   data.DestroyEnforced.ValueBool(),
+		ForceRecreate:         data.ForceRecreate.ValueBool(),
 		AutoUpdate:            data.AutoUpdate != nil && data.AutoUpdate.Enabled.ValueBool(),
 		AutoUpdateAllServices: data.AutoUpdate != nil && data.AutoUpdate.Scope.ValueString() == "stack",
 		AutoUpdateSkipServices: func() []string {
@@ -782,6 +802,10 @@ func stackConfigFromModel(ctx context.Context, c *client.Client, data *StackReso
 		}(),
 		PollForUpdates: data.PollUpdatesEnabled.ValueBool(),
 		SendAlerts:     data.AlertsEnabled.ValueBool(),
+		SendUnhealthyAlerts: func() *bool {
+			v := data.UnhealthyAlerts.IsNull() || data.UnhealthyAlerts.IsUnknown() || data.UnhealthyAlerts.ValueBool()
+			return &v
+		}(),
 
 		RegistryProvider: func() string {
 			if data.Registry != nil {
@@ -972,6 +996,7 @@ func stackToModel(ctx context.Context, c *client.Client, stack *client.Stack, da
 	data.ProjectName = strOrNull(stack.Config.ProjectName)
 	data.AutoPullEnabled = types.BoolValue(stack.Config.AutoPull)
 	data.DestroyEnforced = types.BoolValue(stack.Config.DestroyBeforeDeploy)
+	data.ForceRecreate = types.BoolValue(stack.Config.ForceRecreate)
 	if stack.Config.AutoUpdate || stack.Config.AutoUpdateAllServices || len(stack.Config.AutoUpdateSkipServices) > 0 {
 		scope := "service"
 		if stack.Config.AutoUpdateAllServices {
@@ -988,6 +1013,7 @@ func stackToModel(ctx context.Context, c *client.Client, stack *client.Stack, da
 	}
 	data.PollUpdatesEnabled = types.BoolValue(stack.Config.PollForUpdates)
 	data.AlertsEnabled = types.BoolValue(stack.Config.SendAlerts)
+	data.UnhealthyAlerts = unhealthyAlertsFromAPI(stack.Config.SendUnhealthyAlerts, data.UnhealthyAlerts)
 	if stack.Config.RegistryProvider != "" || stack.Config.RegistryAccount != "" {
 		accountID := c.ResolveDockerRegistryAccountID(ctx, stack.Config.RegistryProvider, stack.Config.RegistryAccount)
 		data.Registry = &RegistryConfigModel{
@@ -1154,4 +1180,26 @@ func stackToModel(ctx context.Context, c *client.Client, stack *client.Stack, da
 	}
 	links, _ := types.ListValueFrom(ctx, types.StringType, linksSlice)
 	data.Links = links
+}
+
+// unhealthyAlertsFromAPI maps send_unhealthy_alerts from Komodo. Komodo before
+// 2.4 does not return it: keep the prior value, or Komodo's default (true)
+// when there is none, eg. after import.
+func unhealthyAlertsFromAPI(v *bool, prior types.Bool) types.Bool {
+	if v != nil {
+		return types.BoolValue(*v)
+	}
+	if prior.IsNull() || prior.IsUnknown() {
+		return types.BoolValue(true)
+	}
+	return prior
+}
+
+// optionalBoolFromAPI maps a field that older Komodo versions do not return
+// to null for data sources.
+func optionalBoolFromAPI(v *bool) types.Bool {
+	if v == nil {
+		return types.BoolNull()
+	}
+	return types.BoolValue(*v)
 }

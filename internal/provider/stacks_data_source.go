@@ -172,6 +172,10 @@ func (d *StacksDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 							Computed:            true,
 							MarkdownDescription: "Whether `docker compose down` is run before `compose up`.",
 						},
+						"force_recreate_enabled": schema.BoolAttribute{
+							Computed:            true,
+							MarkdownDescription: "Whether `--force-recreate` is passed to `docker compose up`. Always `false` before Komodo 2.4.",
+						},
 						"auto_update": schema.SingleNestedAttribute{
 							Computed:            true,
 							MarkdownDescription: "Auto-update configuration.",
@@ -198,6 +202,10 @@ func (d *StacksDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 						"alerts_enabled": schema.BoolAttribute{
 							Computed:            true,
 							MarkdownDescription: "Whether stack-state-change alerts are sent.",
+						},
+						"unhealthy_alerts_enabled": schema.BoolAttribute{
+							Computed:            true,
+							MarkdownDescription: "Whether `StackUnhealthy` alerts are sent. Null before Komodo 2.4.",
 						},
 						"webhook": schema.SingleNestedAttribute{
 							Computed:            true,
@@ -370,6 +378,7 @@ func (d *StacksDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 				ExtraArguments: buildExtraArgs,
 			},
 			DestroyEnforced: types.BoolValue(stack.Config.DestroyBeforeDeploy),
+			ForceRecreate:   types.BoolValue(stack.Config.ForceRecreate),
 			AutoUpdate: &StackAutoUpdateModel{
 				Enabled: types.BoolValue(stack.Config.AutoUpdate),
 				Scope: func() types.String {
@@ -385,6 +394,7 @@ func (d *StacksDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 			},
 			PollUpdatesEnabled: types.BoolValue(stack.Config.PollForUpdates),
 			AlertsEnabled:      types.BoolValue(stack.Config.SendAlerts),
+			UnhealthyAlerts:    optionalBoolFromAPI(stack.Config.SendUnhealthyAlerts),
 			Registry: &RegistryConfigModel{
 				AccountID: types.StringValue(d.client.ResolveDockerRegistryAccountID(ctx, stack.Config.RegistryProvider, stack.Config.RegistryAccount)),
 			},

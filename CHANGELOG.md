@@ -1,3 +1,25 @@
+## 0.14.0 (Unreleased)
+
+Support for new Komodo 2.3 and 2.4 options, and cancel actions.
+
+FEATURES:
+
+* **Actions:** Added operations that cancel a running job: `cancel` on `komodo_build`, `komodo_action`, `komodo_procedure`, `komodo_deployment` and `komodo_stack`, and `cancel_build` on `komodo_repo`. They call Komodo's `CancelBuild`, `CancelAction`, `CancelProcedure`, `CancelDeploy`, `CancelStackDeploy` and `CancelRepoBuild`. Cancelling a deployment or stack deploy requires Komodo and Periphery 2.4 or later.
+
+ENHANCEMENTS:
+
+* **`komodo_stack` resource / data sources:** Added `force_recreate_enabled` (default `false`), which recreates the containers on every deploy even when their configuration and image are unchanged, and `unhealthy_alerts_enabled` (default `true`), which sends alerts when a service becomes unhealthy. Both require Komodo 2.4; older versions ignore them. The `komodo_stack` and `komodo_stacks` data sources return them too.
+* **`komodo_deployment` resource / data sources:** Added `custom_name` (Komodo 2.3 or later), which sets the container name instead of the deployment name, and `unhealthy_alerts_enabled` (Komodo 2.4), which sends alerts when the container becomes unhealthy. The `komodo_deployment` data source returns both, and `komodo_deployments` returns `custom_name`.
+* **`komodo_api_key` resource / data source:** Added `enabled` (default `true`), to disable a key without deleting it, and `cidr_whitelist`, which limits the addresses the key can be used from. Both change in place and require Komodo 2.4.
+* **`komodo_procedure` resource:** Importing a procedure no longer adds parameters that Komodo returns as null, such as the `force_recreate`, `auto_pull` and `destroy_before_deploy` overrides that Komodo 2.4 added to stack executions. Before, `ImportStateVerify` and the first plan after an import showed them as extra parameters.
+
+DOCUMENTATION:
+
+* **`komodo_procedure` resource:** Added a Batch Executions section that lists the `Batch*` execution types and shows how to select resources by tag with `pattern = "*"` and `tags = jsonencode([...])`.
+* **`komodo_onboarding_key` resource:** Added a note that keys created on Komodo 2.4 carry a post-quantum key, so servers onboarded with them need Periphery 2.4 or later.
+
+---
+
 ## 0.13.2 (December 17, 2026)
 
 Fixes found by running the acceptance tests against Komodo Core 2.4.

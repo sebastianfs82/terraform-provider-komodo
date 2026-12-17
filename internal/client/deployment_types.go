@@ -90,8 +90,11 @@ type Deployment struct {
 
 // DeploymentConfig is the Komodo deployment configuration (full, as returned by the API).
 type DeploymentConfig struct {
-	SwarmID                 string          `json:"swarm_id"`
-	ServerID                string          `json:"server_id"`
+	SwarmID  string `json:"swarm_id"`
+	ServerID string `json:"server_id"`
+	// CustomName is the container / service name if different from the
+	// deployment name (Komodo 2.3).
+	CustomName              string          `json:"custom_name"`
 	Image                   DeploymentImage `json:"image"`
 	ImageRegistryAccount    string          `json:"image_registry_account"`
 	SkipSecretInterpolation bool            `json:"skip_secret_interp"`
@@ -99,19 +102,22 @@ type DeploymentConfig struct {
 	PollForUpdates          bool            `json:"poll_for_updates"`
 	AutoUpdate              bool            `json:"auto_update"`
 	SendAlerts              bool            `json:"send_alerts"`
-	Links                   []string        `json:"links"`
-	Network                 string          `json:"network"`
-	Restart                 string          `json:"restart"`
-	Command                 string          `json:"command"`
-	Replicas                int             `json:"replicas"`
-	TerminationSignal       string          `json:"termination_signal"`
-	TerminationTimeout      int             `json:"termination_timeout"`
-	ExtraArguments          []string        `json:"extra_args"`
-	TerminationSignalLabels string          `json:"term_signal_labels"`
-	Ports                   string          `json:"ports"`
-	Volumes                 string          `json:"volumes"`
-	Environment             string          `json:"environment"`
-	Labels                  string          `json:"labels"`
+	// SendUnhealthyAlerts sends ContainerUnhealthy alerts (Komodo 2.4).
+	// Komodo before 2.4 does not return it: nil.
+	SendUnhealthyAlerts     *bool    `json:"send_unhealthy_alerts,omitempty"`
+	Links                   []string `json:"links"`
+	Network                 string   `json:"network"`
+	Restart                 string   `json:"restart"`
+	Command                 string   `json:"command"`
+	Replicas                int      `json:"replicas"`
+	TerminationSignal       string   `json:"termination_signal"`
+	TerminationTimeout      int      `json:"termination_timeout"`
+	ExtraArguments          []string `json:"extra_args"`
+	TerminationSignalLabels string   `json:"term_signal_labels"`
+	Ports                   string   `json:"ports"`
+	Volumes                 string   `json:"volumes"`
+	Environment             string   `json:"environment"`
+	Labels                  string   `json:"labels"`
 }
 
 // PartialDeploymentConfig holds optional config fields for Create/Update.
@@ -119,6 +125,7 @@ type DeploymentConfig struct {
 type PartialDeploymentConfig struct {
 	SwarmID                 *string          `json:"swarm_id,omitempty"`
 	ServerID                *string          `json:"server_id,omitempty"`
+	CustomName              *string          `json:"custom_name,omitempty"`
 	Image                   *DeploymentImage `json:"image,omitempty"`
 	ImageRegistryAccount    *string          `json:"image_registry_account,omitempty"`
 	SkipSecretInterpolation *bool            `json:"skip_secret_interp,omitempty"`
@@ -126,6 +133,7 @@ type PartialDeploymentConfig struct {
 	PollForUpdates          *bool            `json:"poll_for_updates,omitempty"`
 	AutoUpdate              *bool            `json:"auto_update,omitempty"`
 	SendAlerts              *bool            `json:"send_alerts,omitempty"`
+	SendUnhealthyAlerts     *bool            `json:"send_unhealthy_alerts,omitempty"`
 	Links                   *[]string        `json:"links,omitempty"`
 	Network                 *string          `json:"network,omitempty"`
 	Restart                 *string          `json:"restart,omitempty"`

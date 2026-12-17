@@ -4,11 +4,14 @@ page_title: "komodo_onboarding_key Resource - Komodo"
 subcategory: "Users & Access"
 description: |-
   Manages a Komodo onboarding key used to onboard new servers.
+  ~> Note: Komodo 2.4 creates onboarding keys with a post-quantum key. Servers onboarded with such a key need Periphery 2.4 or later; upgrade Periphery before you onboard servers with a key created on Komodo 2.4.
 ---
 
 # komodo_onboarding_key (Resource)
 
 Manages a Komodo onboarding key used to onboard new servers.
+
+~> **Note:** Komodo 2.4 creates onboarding keys with a post-quantum key. Servers onboarded with such a key need Periphery 2.4 or later; upgrade Periphery before you onboard servers with a key created on Komodo 2.4.
 
 ## Example Usage
 

@@ -47,9 +47,11 @@ type StackDataSourceModel struct {
 	AutoPullEnabled    types.Bool            `tfsdk:"auto_pull_enabled"`
 	Build              *BuildConfigModel     `tfsdk:"build"`
 	DestroyEnforced    types.Bool            `tfsdk:"destroy_mode_enabled"`
+	ForceRecreate      types.Bool            `tfsdk:"force_recreate_enabled"`
 	AutoUpdate         *StackAutoUpdateModel `tfsdk:"auto_update"`
 	PollUpdatesEnabled types.Bool            `tfsdk:"poll_updates_enabled"`
 	AlertsEnabled      types.Bool            `tfsdk:"alerts_enabled"`
+	UnhealthyAlerts    types.Bool            `tfsdk:"unhealthy_alerts_enabled"`
 
 	Webhook    *StackDataSourceWebhookModel `tfsdk:"webhook"`
 	PreDeploy  *SystemCommandModel          `tfsdk:"pre_deploy"`
@@ -201,6 +203,10 @@ func (d *StackDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 				Computed:            true,
 				MarkdownDescription: "Whether `docker compose down` is run before `compose up`.",
 			},
+			"force_recreate_enabled": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: "Whether `--force-recreate` is passed to `docker compose up`. Always `false` before Komodo 2.4.",
+			},
 			"auto_update": schema.SingleNestedAttribute{
 				Computed:            true,
 				MarkdownDescription: "Auto-update configuration.",
@@ -227,6 +233,10 @@ func (d *StackDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 			"alerts_enabled": schema.BoolAttribute{
 				Computed:            true,
 				MarkdownDescription: "Whether stack-state-change alerts are sent.",
+			},
+			"unhealthy_alerts_enabled": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: "Whether `StackUnhealthy` alerts are sent. Null before Komodo 2.4.",
 			},
 			"webhook": schema.SingleNestedAttribute{
 				Computed:            true,
@@ -387,6 +397,7 @@ func stackToDataSourceModel(ctx context.Context, c *client.Client, stack *client
 		ExtraArguments: buildExtraArgs,
 	}
 	data.DestroyEnforced = types.BoolValue(stack.Config.DestroyBeforeDeploy)
+	data.ForceRecreate = types.BoolValue(stack.Config.ForceRecreate)
 	data.AutoUpdate = &StackAutoUpdateModel{
 		Enabled: types.BoolValue(stack.Config.AutoUpdate),
 		Scope: func() types.String {
@@ -402,6 +413,7 @@ func stackToDataSourceModel(ctx context.Context, c *client.Client, stack *client
 	}
 	data.PollUpdatesEnabled = types.BoolValue(stack.Config.PollForUpdates)
 	data.AlertsEnabled = types.BoolValue(stack.Config.SendAlerts)
+	data.UnhealthyAlerts = optionalBoolFromAPI(stack.Config.SendUnhealthyAlerts)
 	accountID := c.ResolveDockerRegistryAccountID(ctx, stack.Config.RegistryProvider, stack.Config.RegistryAccount)
 	data.Registry = &RegistryConfigModel{
 		AccountID: types.StringValue(accountID),

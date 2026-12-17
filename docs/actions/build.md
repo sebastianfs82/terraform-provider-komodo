@@ -3,12 +3,12 @@
 page_title: "komodo_build Action - Komodo"
 subcategory: "Builds"
 description: |-
-  Invokes any action that belongs to a Komodo build resource. Set action to select the operation: run.
+  Invokes any action that belongs to a Komodo build resource. Set action to select the operation: run or cancel.
 ---
 
 # komodo_build (Action)
 
-Invokes any action that belongs to a Komodo build resource. Set `action` to select the operation: `run`.
+Invokes any action that belongs to a Komodo build resource. Set `action` to select the operation: `run` or `cancel`.
 
 ## Example Usage
 
@@ -49,5 +49,5 @@ action "komodo_build" "run" {
 
 ### Required
 
-- `action` (String) The build operation to perform. Valid values: `run`.
+- `action` (String) The build operation to perform. Valid values: `run`, `cancel` (cancels the running build; Komodo 2.3 or later).
 - `id` (String) The ID of the target build.

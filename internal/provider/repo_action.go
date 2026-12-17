@@ -36,7 +36,7 @@ func (a *RepoAction) Metadata(_ context.Context, req action.MetadataRequest, res
 func (a *RepoAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo repo resource. " +
-			"Set `action` to select the operation: `build`, `clone`, or `pull`.",
+			"Set `action` to select the operation: `build`, `cancel_build`, `clone`, or `pull`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:            true,
@@ -44,7 +44,7 @@ func (a *RepoAction) Schema(_ context.Context, _ action.SchemaRequest, resp *act
 			},
 			"action": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The repo operation to perform. Valid values: `build`, `clone`, `pull`.",
+				MarkdownDescription: "The repo operation to perform. Valid values: `build`, `cancel_build` (cancels the running build; Komodo 2.3 or later), `clone`, `pull`.",
 			},
 		},
 	}
@@ -81,6 +81,10 @@ func (a *RepoAction) Invoke(ctx context.Context, req action.InvokeRequest, resp 
 		if err := a.client.BuildRepo(ctx, client.BuildRepoRequest{Repo: repoID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to build repo, got error: %s", err))
 		}
+	case "cancel_build":
+		if err := a.client.CancelRepoBuild(ctx, client.CancelRepoBuildRequest{Repo: repoID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel repo build, got error: %s", err))
+		}
 	case "clone":
 		if err := a.client.CloneRepo(ctx, client.CloneRepoRequest{Repo: repoID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to clone repo, got error: %s", err))
@@ -91,7 +95,7 @@ func (a *RepoAction) Invoke(ctx context.Context, req action.InvokeRequest, resp 
 		}
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown repo action %q. Valid values are: build, clone, pull.", act),
+			fmt.Sprintf("Unknown repo action %q. Valid values are: build, cancel_build, clone, pull.", act),
 		)
 	}
 }

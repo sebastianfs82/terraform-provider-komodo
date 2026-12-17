@@ -3,12 +3,12 @@
 page_title: "komodo_repo Action - Komodo"
 subcategory: "Repos"
 description: |-
-  Invokes any action that belongs to a Komodo repo resource. Set action to select the operation: build, clone, or pull.
+  Invokes any action that belongs to a Komodo repo resource. Set action to select the operation: build, cancel_build, clone, or pull.
 ---
 
 # komodo_repo (Action)
 
-Invokes any action that belongs to a Komodo repo resource. Set `action` to select the operation: `build`, `clone`, or `pull`.
+Invokes any action that belongs to a Komodo repo resource. Set `action` to select the operation: `build`, `cancel_build`, `clone`, or `pull`.
 
 ## Example Usage
 
@@ -65,5 +65,5 @@ action "komodo_repo" "pull" {
 
 ### Required
 
-- `action` (String) The repo operation to perform. Valid values: `build`, `clone`, `pull`.
+- `action` (String) The repo operation to perform. Valid values: `build`, `cancel_build` (cancels the running build; Komodo 2.3 or later), `clone`, `pull`.
 - `id` (String) The ID of the target repo.

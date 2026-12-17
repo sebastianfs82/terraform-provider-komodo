@@ -38,6 +38,7 @@ data "komodo_stack" "example" {
 - `destroy_mode_enabled` (Boolean) Whether `docker compose down` is run before `compose up`.
 - `environment` (Attributes) Environment variable configuration written to an env file before deploying. (see [below for nested schema](#nestedatt--environment))
 - `extra_arguments` (List of String) Extra arguments appended to the compose/stack deploy command.
+- `force_recreate_enabled` (Boolean) Whether `--force-recreate` is passed to `docker compose up`. Always `false` before Komodo 2.4.
 - `ignore_services` (List of String) Services ignored when checking stack health status.
 - `links` (List of String) Quick links displayed in the Komodo UI for this stack.
 - `poll_updates_enabled` (Boolean) Whether to poll for image updates.
@@ -48,6 +49,7 @@ data "komodo_stack" "example" {
 - `server_id` (String) The ID of the server the stack runs on.
 - `source` (Attributes) Git source configuration. (see [below for nested schema](#nestedatt--source))
 - `swarm_id` (String) The ID of the swarm the stack runs on.
+- `unhealthy_alerts_enabled` (Boolean) Whether `StackUnhealthy` alerts are sent. Null before Komodo 2.4.
 - `webhook` (Attributes) Webhook configuration for the stack. (see [below for nested schema](#nestedatt--webhook))
 
 <a id="nestedatt--auto_update"></a>

@@ -36,7 +36,7 @@ func (a *KomodoActionAction) Metadata(_ context.Context, req action.MetadataRequ
 func (a *KomodoActionAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo action resource. " +
-			"Set `action` to select the operation: `run`.",
+			"Set `action` to select the operation: `run` or `cancel`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:            true,
@@ -44,7 +44,7 @@ func (a *KomodoActionAction) Schema(_ context.Context, _ action.SchemaRequest, r
 			},
 			"action": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The action operation to perform. Valid values: `run`.",
+				MarkdownDescription: "The action operation to perform. Valid values: `run`, `cancel` (cancels the running action; Komodo 2.3 or later).",
 			},
 		},
 	}
@@ -73,9 +73,13 @@ func (a *KomodoActionAction) Invoke(ctx context.Context, req action.InvokeReques
 		if err := a.client.RunAction(ctx, client.RunActionRequest{Action: actionID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to run action, got error: %s", err))
 		}
+	case "cancel":
+		if err := a.client.CancelAction(ctx, client.CancelActionRequest{Action: actionID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel action, got error: %s", err))
+		}
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown action operation %q. Valid values are: run.", act),
+			fmt.Sprintf("Unknown action operation %q. Valid values are: run, cancel.", act),
 		)
 	}
 }

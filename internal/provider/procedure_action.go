@@ -36,7 +36,7 @@ func (a *ProcedureAction) Metadata(_ context.Context, req action.MetadataRequest
 func (a *ProcedureAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo procedure resource. " +
-			"Set `action` to select the operation: `run`.",
+			"Set `action` to select the operation: `run` or `cancel`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:            true,
@@ -44,7 +44,7 @@ func (a *ProcedureAction) Schema(_ context.Context, _ action.SchemaRequest, resp
 			},
 			"action": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The procedure operation to perform. Valid values: `run`.",
+				MarkdownDescription: "The procedure operation to perform. Valid values: `run`, `cancel` (cancels the running procedure; Komodo 2.3 or later).",
 			},
 		},
 	}
@@ -73,9 +73,13 @@ func (a *ProcedureAction) Invoke(ctx context.Context, req action.InvokeRequest, 
 		if err := a.client.RunProcedure(ctx, client.RunProcedureRequest{Procedure: procID}); err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to run procedure, got error: %s", err))
 		}
+	case "cancel":
+		if err := a.client.CancelProcedure(ctx, client.CancelProcedureRequest{Procedure: procID}); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to cancel procedure, got error: %s", err))
+		}
 	default:
 		resp.Diagnostics.AddError("Invalid Action",
-			fmt.Sprintf("Unknown procedure action %q. Valid values are: run.", act),
+			fmt.Sprintf("Unknown procedure action %q. Valid values are: run, cancel.", act),
 		)
 	}
 }

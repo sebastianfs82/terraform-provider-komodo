@@ -38,6 +38,8 @@ resource "komodo_api_key" "svc" {
 
 ### Optional
 
+- `cidr_whitelist` (List of String) CIDR ranges (e.g. `10.0.0.0/8`) or IP addresses that requests using the key are accepted from. Empty (the default) accepts all addresses. Changing it updates the key in place. Requires Komodo 2.4 or later.
+- `enabled` (Boolean) Whether the API key authenticates requests. A disabled key keeps its secret and is refused like an unknown key until it is enabled again. Changing it updates the key in place. Requires Komodo 2.4 or later. When the provider logs in with a username and password, Komodo only accepts enabling a key within `reauthentication_window_seconds` of the login, which a Terraform run normally is.
 - `expires_at` (String) Expiration time in RFC3339 format (e.g. `2030-01-01T00:00:00Z`). Use `""` (empty string) for no expiration.
 - `service_user_id` (String) When set, creates the API key for the specified service user instead of the authenticated user.
 

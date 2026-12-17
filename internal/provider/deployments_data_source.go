@@ -34,6 +34,7 @@ type DeploymentListItemModel struct {
 	ID         types.String `tfsdk:"id"`
 	Name       types.String `tfsdk:"name"`
 	ServerID   types.String `tfsdk:"server_id"`
+	CustomName types.String `tfsdk:"custom_name"`
 	Image      types.String `tfsdk:"image"`
 	SendAlerts types.Bool   `tfsdk:"send_alerts"`
 }
@@ -66,6 +67,10 @@ func (d *DeploymentsDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 						"server_id": schema.StringAttribute{
 							Computed:            true,
 							MarkdownDescription: "The ID of the server the deployment runs on.",
+						},
+						"custom_name": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The configured container or service name, if different from `name`. Empty uses `name`.",
 						},
 						"image": schema.StringAttribute{
 							Computed:            true,
@@ -129,6 +134,7 @@ func (d *DeploymentsDataSource) Read(ctx context.Context, req datasource.ReadReq
 			ID:         types.StringValue(dep.ID.OID),
 			Name:       types.StringValue(dep.Name),
 			ServerID:   types.StringValue(dep.Config.ServerID),
+			CustomName: types.StringValue(dep.Config.CustomName),
 			Image:      types.StringValue(imageStr),
 			SendAlerts: types.BoolValue(dep.Config.SendAlerts),
 		})

@@ -34,11 +34,13 @@ type DeploymentDataSourceModel struct {
 	Name                           types.String                `tfsdk:"name"`
 	SwarmID                        types.String                `tfsdk:"swarm_id"`
 	ServerID                       types.String                `tfsdk:"server_id"`
+	CustomName                     types.String                `tfsdk:"custom_name"`
 	Image                          *DeploymentImageModel       `tfsdk:"image"`
 	SkipSecretInterpolationEnabled types.Bool                  `tfsdk:"secret_interpolation_enabled"`
 	PollForUpdatesEnabled          types.Bool                  `tfsdk:"poll_updates_enabled"`
 	AutoUpdateEnabled              types.Bool                  `tfsdk:"auto_update_enabled"`
 	SendAlertsEnabled              types.Bool                  `tfsdk:"alerts_enabled"`
+	UnhealthyAlertsEnabled         types.Bool                  `tfsdk:"unhealthy_alerts_enabled"`
 	Container                      *DeploymentContainerModel   `tfsdk:"container"`
 	Termination                    *DeploymentTerminationModel `tfsdk:"termination"`
 }
@@ -68,6 +70,10 @@ func (d *DeploymentDataSource) Schema(ctx context.Context, req datasource.Schema
 			"server_id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "The Server ID the deployment runs on (Container mode).",
+			},
+			"custom_name": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "The configured container or service name, if different from `name`. Empty uses `name`.",
 			},
 			"image": schema.SingleNestedAttribute{
 				Computed:            true,
@@ -114,6 +120,10 @@ func (d *DeploymentDataSource) Schema(ctx context.Context, req datasource.Schema
 			"alerts_enabled": schema.BoolAttribute{
 				Computed:            true,
 				MarkdownDescription: "Whether ContainerStateChange alerts are sent.",
+			},
+			"unhealthy_alerts_enabled": schema.BoolAttribute{
+				Computed:            true,
+				MarkdownDescription: "Whether ContainerUnhealthy alerts are sent. Null before Komodo 2.4.",
 			},
 			"container": schema.SingleNestedAttribute{
 				Computed:            true,
@@ -248,6 +258,7 @@ func (d *DeploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	data.Name = types.StringValue(dep.Name)
 	data.SwarmID = types.StringValue(dep.Config.SwarmID)
 	data.ServerID = types.StringValue(dep.Config.ServerID)
+	data.CustomName = types.StringValue(dep.Config.CustomName)
 
 	// image block: always populate from API.
 	if dep.Config.Image.Build != nil {
@@ -277,6 +288,7 @@ func (d *DeploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	data.PollForUpdatesEnabled = types.BoolValue(dep.Config.PollForUpdates)
 	data.AutoUpdateEnabled = types.BoolValue(dep.Config.AutoUpdate)
 	data.SendAlertsEnabled = types.BoolValue(dep.Config.SendAlerts)
+	data.UnhealthyAlertsEnabled = optionalBoolFromAPI(dep.Config.SendUnhealthyAlerts)
 
 	extraArgs, _ := types.ListValueFrom(ctx, types.StringType, dep.Config.ExtraArguments)
 	data.Container = &DeploymentContainerModel{
