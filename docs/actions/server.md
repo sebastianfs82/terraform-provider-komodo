@@ -3,12 +3,12 @@
 page_title: "komodo_server Action - Komodo"
 subcategory: "Servers"
 description: |-
-  Invokes any action that belongs to a Komodo server resource. Set action to select the operation: prune_buildx, prune_containers, prune_builders, prune_images, prune_networks, prune_system, or prune_volumes.
+  Invokes any action that belongs to a Komodo server resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: prune_buildx, prune_containers, prune_builders, prune_images, prune_networks, prune_system, or prune_volumes.
 ---
 
 # komodo_server (Action)
 
-Invokes any action that belongs to a Komodo server resource. Set `action` to select the operation: `prune_buildx`, `prune_containers`, `prune_builders`, `prune_images`, `prune_networks`, `prune_system`, or `prune_volumes`.
+Invokes any action that belongs to a Komodo server resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `prune_buildx`, `prune_containers`, `prune_builders`, `prune_images`, `prune_networks`, `prune_system`, or `prune_volumes`.
 
 ## Example Usage
 

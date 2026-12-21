@@ -61,6 +61,7 @@ func (a *DeploymentAction) Metadata(_ context.Context, req action.MetadataReques
 func (a *DeploymentAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo deployment resource. " +
+			"Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. " +
 			"Set `action` to select the operation: `deploy`, `cancel`, `destroy`, `pause`, `unpause`, " +
 			"`pull`, `restart`, `start`, or `stop`.",
 		Attributes: map[string]schema.Attribute{

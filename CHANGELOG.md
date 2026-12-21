@@ -1,5 +1,9 @@
 ## 0.15.0 (Unreleased)
 
+NOTES:
+
+* **Actions:** All actions now wait until Komodo has finished the job, for up to one hour, and fail if the job fails or is cancelled. Before, they returned as soon as Komodo accepted the request, so a failed deploy, build or procedure was reported as success. Applies to `komodo_action`, `komodo_alerter`, `komodo_build`, `komodo_deployment`, `komodo_procedure`, `komodo_repo`, `komodo_resource_sync`, `komodo_server` and `komodo_stack`. An apply that runs actions can therefore take longer, and can now report failures that used to go unnoticed.
+
 ENHANCEMENTS:
 
 * **`komodo_stack` action:** Added `force_recreate_enabled`, `auto_pull_enabled` and `destroy_mode_enabled` to `deploy` and `deploy_if_changed`. They override the stack's settings for that run only, for example to recreate the containers once without changing the stack. Unset, the stack's settings apply. Requires Komodo 2.4; older versions ignore them.

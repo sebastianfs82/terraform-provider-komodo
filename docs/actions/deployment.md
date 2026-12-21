@@ -3,12 +3,12 @@
 page_title: "komodo_deployment Action - Komodo"
 subcategory: "Deployments"
 description: |-
-  Invokes any action that belongs to a Komodo deployment resource. Set action to select the operation: deploy, cancel, destroy, pause, unpause, pull, restart, start, or stop.
+  Invokes any action that belongs to a Komodo deployment resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: deploy, cancel, destroy, pause, unpause, pull, restart, start, or stop.
 ---
 
 # komodo_deployment (Action)
 
-Invokes any action that belongs to a Komodo deployment resource. Set `action` to select the operation: `deploy`, `cancel`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, or `stop`.
+Invokes any action that belongs to a Komodo deployment resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `deploy`, `cancel`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `start`, or `stop`.
 
 ## Example Usage
 

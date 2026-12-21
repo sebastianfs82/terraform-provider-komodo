@@ -3,12 +3,12 @@
 page_title: "komodo_repo Action - Komodo"
 subcategory: "Repos"
 description: |-
-  Invokes any action that belongs to a Komodo repo resource. Set action to select the operation: build, cancel_build, clone, or pull.
+  Invokes any action that belongs to a Komodo repo resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: build, cancel_build, clone, or pull.
 ---
 
 # komodo_repo (Action)
 
-Invokes any action that belongs to a Komodo repo resource. Set `action` to select the operation: `build`, `cancel_build`, `clone`, or `pull`.
+Invokes any action that belongs to a Komodo repo resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `build`, `cancel_build`, `clone`, or `pull`.
 
 ## Example Usage
 

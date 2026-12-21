@@ -3,12 +3,12 @@
 page_title: "komodo_stack Action - Komodo"
 subcategory: "Stacks"
 description: |-
-  Invokes any action that belongs to a Komodo stack resource. Set action to select the operation: deploy, deploy_if_changed, cancel, destroy, pause, unpause, pull, restart, run_service, start, or stop.
+  Invokes any action that belongs to a Komodo stack resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: deploy, deploy_if_changed, cancel, destroy, pause, unpause, pull, restart, run_service, start, or stop.
 ---
 
 # komodo_stack (Action)
 
-Invokes any action that belongs to a Komodo stack resource. Set `action` to select the operation: `deploy`, `deploy_if_changed`, `cancel`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, or `stop`.
+Invokes any action that belongs to a Komodo stack resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `deploy`, `deploy_if_changed`, `cancel`, `destroy`, `pause`, `unpause`, `pull`, `restart`, `run_service`, `start`, or `stop`.
 
 ## Example Usage
 

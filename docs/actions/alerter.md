@@ -3,12 +3,12 @@
 page_title: "komodo_alerter Action - Komodo"
 subcategory: "Alerters"
 description: |-
-  Invokes any action that belongs to a Komodo alerter resource. Set action to select the operation: test.
+  Invokes any action that belongs to a Komodo alerter resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: test.
 ---
 
 # komodo_alerter (Action)
 
-Invokes any action that belongs to a Komodo alerter resource. Set `action` to select the operation: `test`.
+Invokes any action that belongs to a Komodo alerter resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `test`.
 
 ## Example Usage
 

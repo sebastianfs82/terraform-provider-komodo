@@ -3,12 +3,12 @@
 page_title: "komodo_build Action - Komodo"
 subcategory: "Builds"
 description: |-
-  Invokes any action that belongs to a Komodo build resource. Set action to select the operation: run or cancel.
+  Invokes any action that belongs to a Komodo build resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: run or cancel.
 ---
 
 # komodo_build (Action)
 
-Invokes any action that belongs to a Komodo build resource. Set `action` to select the operation: `run` or `cancel`.
+Invokes any action that belongs to a Komodo build resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `run` or `cancel`.
 
 ## Example Usage
 

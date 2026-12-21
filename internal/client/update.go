@@ -54,11 +54,19 @@ func (e *UpdateFailedError) Error() string {
 	return msg
 }
 
-// updatePollInterval and updateWaitTimeout bound how long waitForUpdate polls
-// an operation that is still running. They are variables for the tests.
+// These bound how long waitForUpdate polls an operation that is still running.
+// They are variables for the tests.
 var (
 	updatePollInterval = time.Second
-	updateWaitTimeout  = 10 * time.Minute
+	// updateWaitTimeout applies to operations that manage a resource.
+	updateWaitTimeout = 10 * time.Minute
+	// jobWaitTimeout applies to jobs started by an action, such as builds and
+	// procedures, which can run much longer.
+	jobWaitTimeout = time.Hour
+	// updatePollGrace is how long polling may keep failing before the wait is
+	// given up. Komodo is briefly unreachable when a job redeploys Komodo
+	// itself or the proxy in front of it.
+	updatePollGrace = time.Minute
 )
 
 // GetUpdate reads an Update by its ID.
@@ -85,8 +93,8 @@ func (c *Client) GetUpdate(ctx context.Context, id string) (*Update, error) {
 
 // waitForUpdate reads the Update in an operation's response body, waits until
 // Komodo has completed it, and returns an *UpdateFailedError when it failed.
-// A body that holds no Update is taken as success.
-func (c *Client) waitForUpdate(ctx context.Context, body io.Reader) error {
+// A body that holds no Update is taken as success. It gives up after timeout.
+func (c *Client) waitForUpdate(ctx context.Context, body io.Reader, timeout time.Duration) error {
 	raw, err := io.ReadAll(body)
 	if err != nil {
 		return fmt.Errorf("failed to read response: %w", err)
@@ -101,14 +109,15 @@ func (c *Client) waitForUpdate(ctx context.Context, body io.Reader) error {
 		return nil //nolint:nilerr // not an Update: nothing to wait for
 	}
 
-	deadline := time.Now().Add(updateWaitTimeout)
+	deadline := time.Now().Add(timeout)
+	lastPolled := time.Now()
 	for u.Status != updateStatusComplete {
 		if u.ID == nil || u.ID.OID == "" {
 			// Nothing to poll: trust the response.
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out after %s waiting for %s (update %s) to complete", updateWaitTimeout, u.Operation, u.ID.OID)
+			return fmt.Errorf("timed out after %s waiting for %s (update %s) to complete; it may still be running in Komodo", timeout, u.Operation, u.ID.OID)
 		}
 		select {
 		case <-ctx.Done():
@@ -117,8 +126,15 @@ func (c *Client) waitForUpdate(ctx context.Context, body io.Reader) error {
 		}
 		next, err := c.GetUpdate(ctx, u.ID.OID)
 		if err != nil {
-			return fmt.Errorf("failed to check the status of %s: %w", u.Operation, err)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if time.Since(lastPolled) < updatePollGrace {
+				continue
+			}
+			return fmt.Errorf("failed to check the status of %s (update %s), which may still be running in Komodo: %w", u.Operation, u.ID.OID, err)
 		}
+		lastPolled = time.Now()
 		if next.ID == nil {
 			next.ID = u.ID
 		}
@@ -171,13 +187,19 @@ func cleanLogText(s string) string {
 // executeAndWait sends an /execute request and waits for the operation to
 // complete, returning an error if the request or the operation failed.
 func (c *Client) executeAndWait(ctx context.Context, operation string, params interface{}) error {
-	return c.requestAndWait(ctx, "/execute", operation, params)
+	return c.requestAndWait(ctx, "/execute", operation, params, updateWaitTimeout)
+}
+
+// runJob is executeAndWait for jobs started by an action: it allows them
+// jobWaitTimeout to complete.
+func (c *Client) runJob(ctx context.Context, operation string, params interface{}) error {
+	return c.requestAndWait(ctx, "/execute", operation, params, jobWaitTimeout)
 }
 
 // requestAndWait sends a request whose response is an Update and waits for
 // the operation to complete, returning an error if the request or the
 // operation failed.
-func (c *Client) requestAndWait(ctx context.Context, path, operation string, params interface{}) error {
+func (c *Client) requestAndWait(ctx context.Context, path, operation string, params interface{}, timeout time.Duration) error {
 	payload := map[string]interface{}{
 		"type":   operation,
 		"params": params,
@@ -191,5 +213,5 @@ func (c *Client) requestAndWait(ctx context.Context, path, operation string, par
 		body, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
 	}
-	return c.waitForUpdate(ctx, resp.Body)
+	return c.waitForUpdate(ctx, resp.Body, timeout)
 }

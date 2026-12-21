@@ -1667,56 +1667,17 @@ func (c *Client) ListGitRepositories(ctx context.Context) ([]GitRepository, erro
 
 // BuildRepo builds the target repo using its attached builder.
 func (c *Client) BuildRepo(ctx context.Context, req BuildRepoRequest) error {
-	payload := map[string]interface{}{
-		"type":   "BuildRepo",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "BuildRepo", req)
 }
 
 // CloneRepo clones the target repo onto its attached server.
 func (c *Client) CloneRepo(ctx context.Context, req CloneRepoRequest) error {
-	payload := map[string]interface{}{
-		"type":   "CloneRepo",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "CloneRepo", req)
 }
 
 // PullRepo pulls the latest changes for the target repo on its attached server.
 func (c *Client) PullRepo(ctx context.Context, req PullRepoRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PullRepo",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PullRepo", req)
 }
 
 // Stack CRUD
@@ -1851,56 +1812,17 @@ func (c *Client) ListStacks(ctx context.Context) ([]Stack, error) {
 
 // StartStack starts the target stack (docker compose start).
 func (c *Client) StartStack(ctx context.Context, req StartStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "StartStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "StartStack", req)
 }
 
 // StopStack stops the target stack (docker compose stop).
 func (c *Client) StopStack(ctx context.Context, req StopStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "StopStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "StopStack", req)
 }
 
 // PauseStack pauses the target stack (docker compose pause).
 func (c *Client) PauseStack(ctx context.Context, req PauseStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PauseStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PauseStack", req)
 }
 
 // GetStackActionState returns which operations are running on a stack.
@@ -1927,38 +1849,12 @@ func (c *Client) GetStackActionState(ctx context.Context, stack string) (*StackA
 
 // DeployStack deploys the target stack (docker compose up).
 func (c *Client) DeployStack(ctx context.Context, req DeployStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "DeployStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "DeployStack", req)
 }
 
 // DestroyStack destroys the target stack (docker compose down).
 func (c *Client) DestroyStackAction(ctx context.Context, req DestroyStackActionRequest) error {
-	payload := map[string]interface{}{
-		"type":   "DestroyStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "DestroyStack", req)
 }
 
 // Server read methods
@@ -2118,442 +2014,130 @@ func (c *Client) DeleteServer(ctx context.Context, id string) error {
 
 // PruneBuildx prunes the docker buildx cache on the target server.
 func (c *Client) PruneBuildx(ctx context.Context, req PruneBuildxRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneBuildx",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneBuildx", req)
 }
 
 // PruneContainers prunes the docker containers on the target server.
 func (c *Client) PruneContainers(ctx context.Context, req PruneContainersRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneContainers",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneContainers", req)
 }
 
 // PruneDockerBuilders prunes the docker builders on the target server.
 func (c *Client) PruneDockerBuilders(ctx context.Context, req PruneDockerBuildersRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneDockerBuilders",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneDockerBuilders", req)
 }
 
 // PruneImages prunes the docker images on the target server.
 func (c *Client) PruneImages(ctx context.Context, req PruneImagesRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneImages",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneImages", req)
 }
 
 // PruneNetworks prunes the docker networks on the target server.
 func (c *Client) PruneNetworks(ctx context.Context, req PruneNetworksRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneNetworks",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneNetworks", req)
 }
 
 // PruneSystem prunes the docker system on the target server, including volumes.
 func (c *Client) PruneSystem(ctx context.Context, req PruneSystemRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneSystem",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneSystem", req)
 }
 
 // PruneVolumes prunes the docker volumes on the target server.
 func (c *Client) PruneVolumes(ctx context.Context, req PruneVolumesRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PruneVolumes",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PruneVolumes", req)
 }
 
 // Deployment execute actions
 
 // StartDeployment starts the target deployment.
 func (c *Client) StartDeployment(ctx context.Context, req StartDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "StartDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "StartDeployment", req)
 }
 
 // PullDeployment pulls the latest image for the target deployment.
 func (c *Client) PullDeployment(ctx context.Context, req PullDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PullDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PullDeployment", req)
 }
 
 // Action execute actions
 
 // RunAction runs the target action.
 func (c *Client) RunAction(ctx context.Context, req RunActionRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RunAction",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RunAction", req)
 }
 
 // Build execute actions
 
 // RunBuild runs the target build.
 func (c *Client) RunBuild(ctx context.Context, req RunBuildRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RunBuild",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RunBuild", req)
 }
 
 // Procedure execute actions
 
 // RunProcedure runs the target procedure.
 func (c *Client) RunProcedure(ctx context.Context, req RunProcedureRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RunProcedure",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RunProcedure", req)
 }
 
 // Deploy (re)deploys the container for the target deployment.
 func (c *Client) Deploy(ctx context.Context, req DeployRequest) error {
-	payload := map[string]interface{}{
-		"type":   "Deploy",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "Deploy", req)
 }
 
 // StopDeployment stops the container for the target deployment.
 func (c *Client) StopDeployment(ctx context.Context, req StopDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "StopDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "StopDeployment", req)
 }
 
 // DestroyDeployment stops and removes the container for the target deployment.
 func (c *Client) DestroyDeployment(ctx context.Context, req DestroyDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "DestroyDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "DestroyDeployment", req)
 }
 
 // RestartDeployment restarts the container for the target deployment.
 func (c *Client) RestartDeployment(ctx context.Context, req RestartDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RestartDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RestartDeployment", req)
 }
 
 // PauseDeployment pauses the container for the target deployment.
 func (c *Client) PauseDeployment(ctx context.Context, req PauseDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PauseDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PauseDeployment", req)
 }
 
 // UnpauseDeployment unpauses the container for the target deployment.
 func (c *Client) UnpauseDeployment(ctx context.Context, req UnpauseDeploymentRequest) error {
-	payload := map[string]interface{}{
-		"type":   "UnpauseDeployment",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "UnpauseDeployment", req)
 }
 
 // RestartStack restarts the target stack (docker compose restart).
 func (c *Client) RestartStack(ctx context.Context, req RestartStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RestartStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RestartStack", req)
 }
 
 // UnpauseStack unpauses the target stack (docker compose unpause).
 func (c *Client) UnpauseStack(ctx context.Context, req UnpauseStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "UnpauseStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "UnpauseStack", req)
 }
 
 // PullStack pulls images for the target stack (docker compose pull).
 func (c *Client) PullStack(ctx context.Context, req PullStackRequest) error {
-	payload := map[string]interface{}{
-		"type":   "PullStack",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "PullStack", req)
 }
 
 // DeployStackIfChanged checks deployed contents vs latest and only deploys if changed.
 func (c *Client) DeployStackIfChanged(ctx context.Context, req DeployStackIfChangedRequest) error {
-	payload := map[string]interface{}{
-		"type":   "DeployStackIfChanged",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "DeployStackIfChanged", req)
 }
 
 // RunStackService runs a one-time command against a service using docker compose run.
 func (c *Client) RunStackService(ctx context.Context, req RunStackServiceRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RunStackService",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RunStackService", req)
 }
 
 // TestAlerter tests the alerter's ability to reach the configured endpoint.
 func (c *Client) TestAlerter(ctx context.Context, req TestAlerterRequest) error {
-	payload := map[string]interface{}{
-		"type":   "TestAlerter",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "TestAlerter", req)
 }
 
 // Builder CRUD
@@ -3687,20 +3271,7 @@ func (c *Client) ListSwarms(ctx context.Context) ([]Swarm, error) {
 
 // RunSync executes a resource sync.
 func (c *Client) RunSync(ctx context.Context, req RunSyncRequest) error {
-	payload := map[string]interface{}{
-		"type":   "RunSync",
-		"params": req,
-	}
-	resp, err := c.doRequest(ctx, "/execute", payload)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-	return nil
+	return c.runJob(ctx, "RunSync", req)
 }
 
 // CreateSwarmSecret creates a secret on the target swarm and waits until
@@ -3758,7 +3329,7 @@ func (c *Client) ListSwarmSecrets(ctx context.Context, req ListSwarmSecretsReque
 // CreateNetwork creates a docker network on the specified server and returns
 // an error if Komodo could not create it.
 func (c *Client) CreateNetwork(ctx context.Context, req CreateNetworkRequest) error {
-	return c.requestAndWait(ctx, "/write", "CreateNetwork", req)
+	return c.requestAndWait(ctx, "/write", "CreateNetwork", req, updateWaitTimeout)
 }
 
 // DeleteNetwork removes a docker network from the specified server and waits

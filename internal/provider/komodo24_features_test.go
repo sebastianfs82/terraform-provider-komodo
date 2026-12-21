@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -741,10 +742,54 @@ action "komodo_stack" "deploy" {
 `, name),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("komodo_stack.test", "name", name),
-					// The action returns once Komodo accepts the deploy; wait
-					// for it, or destroying the stack fails while it is busy.
+					// The action waits for the deploy, so the stack must be
+					// idle by now.
 					testAccWaitForStackIdle(name),
 				),
+			},
+		},
+	})
+}
+
+// TestAccStackAction_deployFailure checks that a deploy that Komodo accepts
+// but that then fails on the server fails the action.
+func TestAccStackAction_deployFailure(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+data "komodo_servers" "all" {}
+
+resource "komodo_stack" "test" {
+  name      = "tf-acc-stack-action-failure"
+  server_id = data.komodo_servers.all.servers[0].id
+
+  source {
+    contents = <<-EOT
+      services:
+        web:
+          image: registry.invalid/tf-acc/does-not-exist:latest
+    EOT
+  }
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.komodo_stack.deploy]
+    }
+  }
+}
+
+action "komodo_stack" "deploy" {
+  config {
+    id     = komodo_stack.test.id
+    action = "deploy"
+  }
+}
+`,
+				ExpectError: regexp.MustCompile(`DeployStack\s+failed`),
 			},
 		},
 	})
@@ -789,12 +834,13 @@ func TestAccApiKeyResource_renameInPlace(t *testing.T) {
 	})
 }
 
-// testAccWaitForStackIdle waits up to five minutes until no operation is
-// running on the stack.
+// testAccWaitForStackIdle checks that no operation is running on the stack.
+// Komodo completes the Update just before it clears the running state, so it
+// allows a few seconds for that.
 func testAccWaitForStackIdle(stack string) resource.TestCheckFunc {
 	return func(*terraform.State) error {
 		c := client.NewClient(os.Getenv("KOMODO_ENDPOINT"), os.Getenv("KOMODO_USERNAME"), os.Getenv("KOMODO_PASSWORD"))
-		deadline := time.Now().Add(5 * time.Minute)
+		deadline := time.Now().Add(5 * time.Second)
 		for {
 			state, err := c.GetStackActionState(context.Background(), stack)
 			if err != nil {
@@ -804,7 +850,7 @@ func testAccWaitForStackIdle(stack string) resource.TestCheckFunc {
 				return nil
 			}
 			if time.Now().After(deadline) {
-				return fmt.Errorf("stack %s still busy after 5 minutes: %+v", stack, *state)
+				return fmt.Errorf("stack %s still busy after the action returned: %+v", stack, *state)
 			}
 			time.Sleep(2 * time.Second)
 		}

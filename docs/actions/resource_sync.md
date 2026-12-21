@@ -3,12 +3,12 @@
 page_title: "komodo_resource_sync Action - Komodo"
 subcategory: "Resource Syncs"
 description: |-
-  Invokes any action that belongs to a Komodo resource sync. Set action to select the operation: run.
+  Invokes any action that belongs to a Komodo resource sync. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: run.
 ---
 
 # komodo_resource_sync (Action)
 
-Invokes any action that belongs to a Komodo resource sync. Set `action` to select the operation: `run`.
+Invokes any action that belongs to a Komodo resource sync. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `run`.
 
 ## Example Usage
 

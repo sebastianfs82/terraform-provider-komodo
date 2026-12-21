@@ -36,6 +36,7 @@ func (a *ServerAction) Metadata(_ context.Context, req action.MetadataRequest, r
 func (a *ServerAction) Schema(_ context.Context, _ action.SchemaRequest, resp *action.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Invokes any action that belongs to a Komodo server resource. " +
+			"Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. " +
 			"Set `action` to select the operation: `prune_buildx`, `prune_containers`, `prune_builders`, " +
 			"`prune_images`, `prune_networks`, `prune_system`, or `prune_volumes`.",
 		Attributes: map[string]schema.Attribute{

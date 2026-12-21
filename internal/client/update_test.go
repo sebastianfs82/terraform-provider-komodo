@@ -173,3 +173,74 @@ func TestCreateNetwork_failedUpdateIsAnError(t *testing.T) {
 		t.Errorf("calls = %s", got)
 	}
 }
+
+func TestDeployStack_waitsAndReportsFailure(t *testing.T) {
+	fastUpdatePolling(t)
+	c, calls := updateServer(t,
+		`{"_id":{"$oid":"u1"},"operation":"DeployStack","status":"InProgress","success":true}`,
+		`{"_id":{"$oid":"u1"},"operation":"DeployStack","status":"Complete","success":false,"logs":[{"stage":"Compose Up","success":false,"stderr":"manifest unknown"}]}`,
+	)
+	err := c.DeployStack(context.Background(), DeployStackRequest{Stack: "s"})
+	want := `DeployStack failed at stage "Compose Up": manifest unknown`
+	if err == nil || err.Error() != want {
+		t.Fatalf("error = %v\nwant  %s", err, want)
+	}
+	if got := strings.Join(calls(), ","); got != "DeployStack,GetUpdate" {
+		t.Errorf("calls = %s", got)
+	}
+}
+
+func TestRunJob_usesJobTimeout(t *testing.T) {
+	fastUpdatePolling(t)
+	timeout := jobWaitTimeout
+	jobWaitTimeout = 0
+	t.Cleanup(func() { jobWaitTimeout = timeout })
+	c, _ := updateServer(t, `{"_id":{"$oid":"u1"},"operation":"RunBuild","status":"InProgress","success":true}`)
+	err := c.RunBuild(context.Background(), RunBuildRequest{Build: "b"})
+	if err == nil || !strings.Contains(err.Error(), "timed out after 0s waiting for RunBuild (update u1)") {
+		t.Fatalf("expected timeout error, got %v", err)
+	}
+}
+
+// flakyPollServer starts a job and answers the first failures GetUpdate calls
+// with 502, as a proxy does while Komodo restarts, then reports completion.
+func flakyPollServer(t *testing.T, failures int) *Client {
+	t.Helper()
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/read" {
+			fmt.Fprint(w, `{"_id":{"$oid":"u1"},"operation":"DeployStack","status":"InProgress","success":true}`)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if failures > 0 {
+			failures--
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		fmt.Fprint(w, `{"_id":{"$oid":"u1"},"operation":"DeployStack","status":"Complete","success":true}`)
+	}))
+	t.Cleanup(srv.Close)
+	return NewClientWithApiKey(srv.URL, "key", "secret")
+}
+
+func TestRunJob_toleratesBriefPollFailures(t *testing.T) {
+	fastUpdatePolling(t)
+	c := flakyPollServer(t, 3)
+	if err := c.DeployStack(context.Background(), DeployStackRequest{Stack: "s"}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestRunJob_givesUpWhenPollingKeepsFailing(t *testing.T) {
+	fastUpdatePolling(t)
+	grace := updatePollGrace
+	updatePollGrace = 0
+	t.Cleanup(func() { updatePollGrace = grace })
+	c := flakyPollServer(t, 1000)
+	err := c.DeployStack(context.Background(), DeployStackRequest{Stack: "s"})
+	if err == nil || !strings.Contains(err.Error(), "failed to check the status of DeployStack (update u1)") {
+		t.Fatalf("expected status error, got %v", err)
+	}
+}

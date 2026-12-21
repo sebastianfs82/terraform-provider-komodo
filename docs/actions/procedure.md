@@ -3,12 +3,12 @@
 page_title: "komodo_procedure Action - Komodo"
 subcategory: "Procedures"
 description: |-
-  Invokes any action that belongs to a Komodo procedure resource. Set action to select the operation: run or cancel.
+  Invokes any action that belongs to a Komodo procedure resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set action to select the operation: run or cancel.
 ---
 
 # komodo_procedure (Action)
 
-Invokes any action that belongs to a Komodo procedure resource. Set `action` to select the operation: `run` or `cancel`.
+Invokes any action that belongs to a Komodo procedure resource. Waits until Komodo has finished the job (for up to one hour) and fails if the job fails. Set `action` to select the operation: `run` or `cancel`.
 
 ## Example Usage
 
